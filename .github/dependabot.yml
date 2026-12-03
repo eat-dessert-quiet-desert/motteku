@@ -1,0 +1,21 @@
+# Dependabot の version updates。security updates はリポジトリの設定で別に有効にしてある。
+# PR はすべて main 向けに届き、CI の quality-gate を通ったものだけがマージできる。
+version: 2
+updates:
+  # npm の依存は週1回。minor と patch は1本の PR にまとめ、major は依存ごとに別の PR にする（壊れたときに原因を絞るため）。
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # actions は commit SHA で固定しているので、知らせてもらわないと古いまま残る。
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

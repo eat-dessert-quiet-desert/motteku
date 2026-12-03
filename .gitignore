@@ -8,3 +8,6 @@ next-env.d.ts
 
 # 個人のメモと使い捨てのスクリプト（コミットしない）
 /scratch/
+
+# 型検査のキャッシュ（tsconfig の incremental）
+*.tsbuildinfo
