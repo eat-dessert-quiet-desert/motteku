@@ -11,3 +11,7 @@ next-env.d.ts
 
 # 型検査のキャッシュ（tsconfig の incremental）
 *.tsbuildinfo
+
+# エージェントの手元の設定と、タスクごとの worktree
+.claude/settings.local.json
+.claude/worktrees/
