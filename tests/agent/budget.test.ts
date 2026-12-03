@@ -1,10 +1,8 @@
 /**
  * 毎ターン（または触るたび）載る指示の字数の上限。上限は「棚卸しせよ」の合図（overBudgetMessage）。
  */
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { frontmatter, overBudgetMessage, read, ROOT } from "./helpers.ts";
+import { frontmatter, overBudgetMessage, read, ruleFiles, skillNames } from "./helpers.ts";
 
 const LIMITS = {
   /** 毎ターン載る。 */
@@ -26,8 +24,8 @@ function within(what: string, text: string, limit: number) {
   expect(n <= limit, overBudgetMessage(what, n, limit)).toBe(true);
 }
 
-const skills = readdirSync(join(ROOT, ".claude", "skills"));
-const rules = readdirSync(join(ROOT, ".claude", "rules")).filter((f) => f.endsWith(".md"));
+const skills = skillNames();
+const rules = ruleFiles();
 
 describe("字数の上限", () => {
   it("CLAUDE.md", () => within("CLAUDE.md", read("CLAUDE.md"), LIMITS.claudeMd));
@@ -41,7 +39,9 @@ describe("字数の上限", () => {
   });
 
   it("全 skill の description の合計", () => {
-    const all = skills.map((name) => frontmatter(read(`.claude/skills/${name}/SKILL.md`)).fields["description"] ?? "").join("");
+    const all = skills
+      .map((name) => frontmatter(read(`.claude/skills/${name}/SKILL.md`)).fields["description"] ?? "")
+      .join("");
     within("全 skill の description の合計", all, LIMITS.descriptions);
   });
 });

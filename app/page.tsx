@@ -14,9 +14,7 @@ export default function Home() {
     <main className="min-h-screen bg-slate-50 px-6 py-10 text-slate-950">
       <section className="mx-auto flex max-w-4xl flex-col gap-8">
         <div className="flex flex-col gap-4">
-          <p className="text-sm font-semibold uppercase tracking-wide text-orange-600">
-            vinext + Cloudflare Workers
-          </p>
+          <p className="text-sm font-semibold uppercase tracking-wide text-orange-600">vinext + Cloudflare Workers</p>
           <h1 className="max-w-2xl text-4xl font-semibold leading-tight sm:text-5xl">
             Build Next.js-style apps with Vite and deploy them to the edge.
           </h1>

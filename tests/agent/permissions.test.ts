@@ -2,9 +2,9 @@
  * .claude/settings.json の許可ルールの形。
  */
 import { describe, expect, it } from "vitest";
-import { read } from "./helpers.ts";
+import { settings } from "./helpers.ts";
 
-const { allow, deny, ask } = JSON.parse(read(".claude/settings.json")).permissions as Record<"allow" | "deny" | "ask", string[]>;
+const { allow, deny, ask } = settings().permissions;
 const bash = (rules: string[]) => rules.filter((r) => r.startsWith("Bash("));
 
 describe("許可ルール", () => {

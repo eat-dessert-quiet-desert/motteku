@@ -19,18 +19,18 @@ git diff --stat origin/main...HEAD
 
 関係の無い差分（別の issue の変更・スクショ・一時生成物）が混ざっていたら止まる。スクショ（画像）はコミットしない。
 
-## 3. 品質ゲートを通す
-
-```bash
-pnpm gate
-```
-
-落ちたら直してから進む。最新の `main` と食い違っていれば `git rebase origin/main` してから流し直す。
-
-## 4. push して PR を作る
+## 3. push する
 
 ```bash
 git push -u origin HEAD
+```
+
+pre-push のフックが品質ゲート（`pnpm gate`）を回す。落ちたら、出たログを読んで直し、push し直す。
+最新の `main` と食い違っていれば `git rebase origin/main` してから push する。
+
+## 4. PR を作る
+
+```bash
 gh pr create --base main --title "<日本語の要約>" --body-file <一時ファイル>
 ```
 

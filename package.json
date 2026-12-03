@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.8",
+    "@eslint/js": "10.0.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^24.0.0",
     "@types/react": "19.3.3",
@@ -29,8 +30,15 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitejs/plugin-rsc": "^0.5.41",
     "cf": "1.0.0-rc.7",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
+    "prettier": "3.10.2",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
     "unbash": "6.0.5",
     "vite": "8.3.0",
     "vitest": "5.1.2"
@@ -42,7 +50,19 @@
     "start": "vite preview",
     "deploy": "vinext-cloudflare deploy",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint --max-warnings 0 --cache-location node_modules/.cache/eslint/ .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
-    "gate": "pnpm typecheck && pnpm test && pnpm build"
+    "test:shell": "VITEST_SHELL=1 vitest run --project shell",
+    "gate": "bash scripts/gate.sh",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mts,mjs}": [
+      "eslint --max-warnings 0 --fix",
+      "prettier --write"
+    ],
+    "!(*.{ts,tsx,mts,mjs})": "prettier --write --ignore-unknown"
   }
 }
