@@ -40,4 +40,5 @@ push の前（`.husky/pre-push`）・手で叩くとき（`pnpm gate`）・CI（
 
 - **TypeScript は 6.0。** 7.0（Go 実装）には従来の JS API が無く、typescript-eslint と走査テストの土台が動かない。typescript-eslint が対応したら上げる（issue #9）。
 - **走査テストを別の層（`isolate: false`）に分けない。** 本数が少なく、分けても速くならない。数百本になって遅くなったら分ける。
+- **lint-staged は `--no-stash` で回す。** 既定では退避を `git stash` に積むが、stash は全 worktree で共有している（別の場所の pop が他人の退避を当てる）。代わりに、一部だけ stage したファイルは整形の結果ごと stage される。
 - **shell の層は毎回全部回す。** 本数が少なく1秒台で終わる。遅くなったら push の前だけ `--changed` で絞る。

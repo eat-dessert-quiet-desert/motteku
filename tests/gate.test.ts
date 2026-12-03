@@ -33,7 +33,7 @@ describe("品質ゲートの入口", () => {
 
   it("push の前のフックは gate.sh を呼ぶ1行だけ、commit の前は lint-staged だけ", () => {
     expect(commandLines(".husky/pre-push")).toEqual(["bash scripts/gate.sh"]);
-    expect(commandLines(".husky/pre-commit")).toEqual(["pnpm exec lint-staged"]);
+    expect(commandLines(".husky/pre-commit")).toEqual(["pnpm exec lint-staged --no-stash"]);
   });
 
   it("pnpm gate と CI も同じ gate.sh を回す", () => {
