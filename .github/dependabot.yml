@@ -1,0 +1,12 @@
+# Dependabot の version updates は、ワークフローが使う actions だけに掛ける。
+# actions は commit SHA で固定しているので、更新を機械に知らせてもらわないと古いまま残る。
+# npm の依存の version updates は入れない（理由と再検討の条件は docs/github-settings.md）。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
