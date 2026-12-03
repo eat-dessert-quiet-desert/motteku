@@ -4,6 +4,10 @@
     "allow": [
       "Bash(pnpm install *)",
       "Bash(pnpm test *)",
+      "Bash(pnpm test:shell *)",
+      "Bash(pnpm lint *)",
+      "Bash(pnpm format *)",
+      "Bash(pnpm format:check *)",
       "Bash(pnpm typecheck *)",
       "Bash(pnpm build *)",
       "Bash(pnpm gate *)",

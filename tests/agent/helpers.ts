@@ -1,20 +1,20 @@
-/** tests/agent の共通部品。 */
-import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+/** tests/agent の共通部品。ファイルの集め方は lib/testing/sources.ts、子プロセスは lib/testing/child-env.ts を通す。 */
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { CHILD_TIMEOUT_MS, childEnv } from "../../lib/testing/child-env.ts";
+import { readSource, REPO_ROOT, sourceFiles } from "../../lib/testing/sources.ts";
 
-export const ROOT = resolve(import.meta.dirname, "..", "..");
+export const ROOT = REPO_ROOT.replace(/\/$/, "");
+export const read = readSource;
 
-export function read(rel: string): string {
-  return readFileSync(join(ROOT, rel), "utf8");
-}
+/** skill の名前（`.claude/skills/<名前>/SKILL.md` のディレクトリ名）。 */
+export const skillNames = () =>
+  sourceFiles({ roots: [".claude/skills"], ext: "md" })
+    .filter((f) => f.endsWith("/SKILL.md"))
+    .map((f) => dirname(f).split("/").pop() ?? f);
 
-/** 追跡しているファイルと、まだ追跡していないがコミットされうるファイル（gitignore 済みを除く）。 */
-export function repoFiles(): string[] {
-  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: ROOT, encoding: "utf8" })
-    .split("\0")
-    .filter((f) => f !== "");
-}
+/** 規約のファイル名（`.claude/rules/*.md`）。 */
+export const ruleFiles = () => sourceFiles({ roots: [".claude/rules"], ext: "md" }).map((f) => f.split("/").pop() ?? f);
 
 /** frontmatter（`---` で囲んだ先頭）を、`key: value` の1行ずつの辞書と本文に分ける。 */
 export function frontmatter(text: string): { fields: Record<string, string>; body: string } {
@@ -35,12 +35,32 @@ export function overBudgetMessage(what: string, chars: number, limit: number): s
   );
 }
 
+/** フックの出力（使う項目だけ）。 */
+export interface HookOutput {
+  readonly hookSpecificOutput?: {
+    readonly permissionDecision?: string;
+    readonly permissionDecisionReason?: string;
+    readonly additionalContext?: string;
+  };
+}
+
+export const hookOutput = (stdout: string) => JSON.parse(stdout) as HookOutput;
+
+/** .claude/settings.json（使う項目だけ）。 */
+export interface Settings {
+  readonly permissions: Record<"allow" | "deny" | "ask", string[]>;
+  readonly hooks: Record<string, { matcher?: string; hooks: { type: string; command: string }[] }[]>;
+}
+
+export const settings = () => JSON.parse(read(".claude/settings.json")) as Settings;
+
 /** PreToolUse のフックを、settings.json と同じ入口（run.sh）で1回流す。 */
-export function runHook(input: unknown, env: Record<string, string> = {}): { stdout: string; status: number | null } {
+export function runHook(input: unknown): { stdout: string; status: number | null } {
   const r = spawnSync(join(ROOT, ".claude", "hooks", "run.sh"), ["pre-tool-use.ts"], {
     input: typeof input === "string" ? input : JSON.stringify(input),
     encoding: "utf8",
-    env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT, ...env },
+    env: childEnv({ CLAUDE_PROJECT_DIR: ROOT }),
+    timeout: CHILD_TIMEOUT_MS,
   });
   return { stdout: r.stdout, status: r.status };
 }

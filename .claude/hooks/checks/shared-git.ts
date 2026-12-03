@@ -29,8 +29,27 @@ const SWITCH_REASON =
   "本体のクローンでブランチを切り替えると、ここを足場にしている別のセッションの作業ツリーまで入れ替わる。" +
   "作業は worktree で行う（skill `start`）。本体では `main` のまま `git pull` だけを使う。";
 
-const CONFIG_READ = new Set(["--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--show-origin", "--show-scope", "--name-only"]);
-const CONFIG_WRITE = new Set(["--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "-e", "--edit"]);
+const CONFIG_READ = new Set([
+  "--get",
+  "--get-all",
+  "--get-regexp",
+  "--get-urlmatch",
+  "--list",
+  "-l",
+  "--show-origin",
+  "--show-scope",
+  "--name-only",
+]);
+const CONFIG_WRITE = new Set([
+  "--unset",
+  "--unset-all",
+  "--add",
+  "--replace-all",
+  "--rename-section",
+  "--remove-section",
+  "-e",
+  "--edit",
+]);
 const SWITCH_CREATE = new Set(["-c", "-C", "--create", "--force-create", "--orphan", "--detach", "-d"]);
 const CHECKOUT_CREATE = new Set(["-b", "-B", "--orphan", "--detach"]);
 

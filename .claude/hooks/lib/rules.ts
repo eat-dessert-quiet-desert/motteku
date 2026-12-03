@@ -76,5 +76,7 @@ export function firstTimeInSession(rules: readonly Rule[], sessionId: string | u
 }
 
 export function formatRules(rules: readonly Rule[]): string {
-  return rules.map((r) => `# 規約 .claude/rules/${r.name}.md（触ったパスに当たったので載せた）\n\n${r.body}`).join("\n\n");
+  return rules
+    .map((r) => `# 規約 .claude/rules/${r.name}.md（触ったパスに当たったので載せた）\n\n${r.body}`)
+    .join("\n\n");
 }

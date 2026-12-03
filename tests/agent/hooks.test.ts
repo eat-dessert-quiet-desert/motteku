@@ -1,6 +1,6 @@
 /**
  * PreToolUse のフック（.claude/hooks/）が、止めるべきものを止め、止めてはいけないものを通すこと。
- * 判定は同じプロセスで checks を呼んで確かめ、入口（run.sh → pre-tool-use.ts）は何件かを子プロセスで流して確かめる。
+ * 判定は同じプロセスで checks を呼んで確かめる。入口（run.sh → pre-tool-use.ts）は hooks.shell.test.ts。
  */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CHECKS } from "../../.claude/hooks/checks/index.ts";
 import { commandsOf } from "../../.claude/hooks/lib/shell.ts";
-import { read, ROOT, runHook } from "./helpers.ts";
+import { ROOT, settings } from "./helpers.ts";
 
 // 本体のクローン（.git がディレクトリ）と、その中の worktree（.git がファイル）を模した場所。
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-hooks-")));
@@ -140,53 +140,13 @@ describe("通すもの（MUST_ALLOW）", () => {
   });
 });
 
-describe("入口（run.sh → pre-tool-use.ts）", () => {
-  const bash = (command: string) => ({ tool_name: "Bash", tool_input: { command }, cwd: ROOT });
-
-  it("止めるときは deny だけを返す", () => {
-    const { stdout, status } = runHook(bash("gh pr merge 12"));
-    expect(status).toBe(0);
-    const out = JSON.parse(stdout);
-    expect(out.hookSpecificOutput.permissionDecision).toBe("deny");
-    expect(out.hookSpecificOutput.permissionDecisionReason).toMatch(/人/);
-  });
-
-  it("止めないときは allow を返さない", () => {
-    const { stdout, status } = runHook(bash("git status"));
-    expect(status).toBe(0);
-    expect(stdout).not.toMatch(/"allow"/);
-  });
-
-  it.each([["JSON でない", "not json"], ["空", ""], ["道具名が無い", { tool_input: {} }], ["引用符が閉じていない", bash('echo "x')]])(
-    "壊れた入力（%s）は何も出さずに exit 0",
-    (_, input) => {
-      expect(runHook(input)).toEqual({ stdout: "", status: 0 });
-    },
-  );
-
-  it("Write で規約の paths に当たると、その規約を載せる", () => {
-    const { stdout } = runHook({ tool_name: "Write", tool_input: { file_path: `${ROOT}/.github/workflows/x.yml` }, cwd: ROOT });
-    expect(JSON.parse(stdout).hookSpecificOutput.additionalContext).toContain(".claude/rules/workflows.md");
-  });
-
-  it("Bash で規約の paths に当たると、セッションで1回だけ載せる", () => {
-    const session = `test-${process.pid}-${Date.now()}`;
-    const input = { ...bash("sed -n 1,5p .github/workflows/ci.yml"), session_id: session };
-    try {
-      expect(JSON.parse(runHook(input).stdout).hookSpecificOutput.additionalContext).toContain("workflows.md");
-      expect(runHook(input).stdout).toBe("");
-    } finally {
-      rmSync(join(tmpdir(), `claude-rule-${session}-workflows`), { force: true });
-    }
-  });
-});
-
 describe("settings.json への登録", () => {
-  const settings = JSON.parse(read(".claude/settings.json"));
-  const entries: { matcher: string; hooks: { command: string }[] }[] = settings.hooks.PreToolUse;
+  const entries = settings().hooks["PreToolUse"] ?? [];
 
   it("PreToolUse で run.sh 経由の pre-tool-use.ts を呼ぶ", () => {
-    const entry = entries.find((e) => e.hooks.some((h) => h.command.includes("run.sh") && h.command.includes("pre-tool-use.ts")));
+    const entry = entries.find((e) =>
+      e.hooks.some((h) => h.command.includes("run.sh") && h.command.includes("pre-tool-use.ts")),
+    );
     expect(entry).toBeDefined();
     for (const tool of ["Bash", "Read", "Edit", "Write", "Grep", "Glob"]) {
       expect(new RegExp(`^(${entry?.matcher})$`).test(tool), tool).toBe(true);

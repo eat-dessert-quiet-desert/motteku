@@ -34,7 +34,11 @@ async function main(): Promise<string | undefined> {
     }
     if (reason !== undefined) {
       return JSON.stringify({
-        hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: reason,
+        },
       });
     }
   }
@@ -52,14 +56,14 @@ async function rulesContext(
   sessionId: string | undefined,
   commands: ReturnType<typeof import("./lib/shell.ts").commandsOf>,
 ): Promise<string | undefined> {
-  const { dirname, resolve } = await import("node:path");
+  const path = await import("node:path");
   const { workTreeOf } = await import("./lib/repo.ts");
   const rules = await import("./lib/rules.ts");
   if (tool === "Write") {
     const file = toolInput["file_path"];
     if (typeof file !== "string") return undefined;
-    const abs = resolve(cwd, file);
-    const root = workTreeOf(dirname(abs))?.root;
+    const abs = path.resolve(cwd, file);
+    const root = workTreeOf(path.dirname(abs))?.root;
     const rel = root === undefined ? undefined : rules.relativeToRoot(root, abs);
     if (root === undefined || rel === undefined) return undefined;
     const hits = rules.rulesFor(rules.loadRules(root), [rel]);
@@ -69,8 +73,11 @@ async function rulesContext(
     const root = workTreeOf(cwd)?.root;
     if (root === undefined) return undefined;
     const words = commands.flatMap((c) => [...c.argv.slice(1), ...c.redirectTargets]).filter(rules.looksLikePath);
-    const rels = words.map((w) => rules.relativeToRoot(root, resolve(cwd, w)));
-    const hits = rules.rulesFor(rules.loadRules(root), rels.filter((r): r is string => r !== undefined));
+    const rels = words.map((w) => rules.relativeToRoot(root, path.resolve(cwd, w)));
+    const hits = rules.rulesFor(
+      rules.loadRules(root),
+      rels.filter((r): r is string => r !== undefined),
+    );
     const fresh = rules.firstTimeInSession(hits, sessionId);
     return fresh.length > 0 ? rules.formatRules(fresh) : undefined;
   }

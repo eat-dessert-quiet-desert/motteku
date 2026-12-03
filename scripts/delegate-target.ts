@@ -30,7 +30,10 @@ export interface Decision {
 export function decide(bin: string | undefined, windows: readonly Window[] | undefined, nowSec: number): Decision {
   if (bin === undefined) return { target: "claude", reason: "Codex の CLI が見つからない" };
   if (windows === undefined) return { target: "claude", reason: "Codex の使用率が読めない" };
-  const used = Math.max(0, ...windows.map((w) => (w.resetsAt !== undefined && w.resetsAt <= nowSec ? 0 : w.usedPercent)));
+  const used = Math.max(
+    0,
+    ...windows.map((w) => (w.resetsAt !== undefined && w.resetsAt <= nowSec ? 0 : w.usedPercent)),
+  );
   return used < CODEX_LIMIT_PERCENT
     ? { target: "codex", bin, reason: `Codex の使用率 ${used}%` }
     : { target: "claude", reason: `Codex の使用率 ${used}%（${CODEX_LIMIT_PERCENT}% 以上）` };

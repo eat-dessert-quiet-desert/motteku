@@ -121,7 +121,9 @@ export function verbOf(command: SimpleCommand): string | undefined {
  * git のサブコマンドとその後ろの引数。`git -C <dir> -c k=v --no-pager <sub> …` の前置きを飛ばす。
  * git でなければ `undefined`。
  */
-export function gitSubcommand(command: SimpleCommand): { sub: string; args: string[]; dir: string | undefined } | undefined {
+export function gitSubcommand(
+  command: SimpleCommand,
+): { sub: string; args: string[]; dir: string | undefined } | undefined {
   if (verbOf(command) !== "git") return undefined;
   const argv = command.argv;
   let dir: string | undefined;

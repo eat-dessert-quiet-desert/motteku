@@ -5,3 +5,4 @@
 
 - [github-settings.md](github-settings.md): GitHub の画面や API でしか持てない設定（ブランチの保護・マージ方式・ラベル・セキュリティ）を変えるとき、読み直すとき
 - [agents.md](agents.md): エージェントの歯止め（フック・権限）を足す・直すとき、Codex で動かすとき、人がやることを確かめるとき
+- [testing.md](testing.md): テストを書くとき、テストの層や品質ゲートの工程を足す・変えるとき

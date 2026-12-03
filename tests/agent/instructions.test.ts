@@ -1,14 +1,15 @@
 /**
  * 指示の置き場（CLAUDE.md・.claude/rules・skills・docs）の形と、互いの参照が切れていないこと。
  */
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRule } from "../../.claude/hooks/lib/rules.ts";
-import { frontmatter, read, repoFiles, ROOT } from "./helpers.ts";
+import { sourceFiles, trackedTextFiles } from "../../lib/testing/sources.ts";
+import { frontmatter, read, ROOT, ruleFiles, skillNames } from "./helpers.ts";
 
-const skills = readdirSync(join(ROOT, ".claude", "skills"));
-const rules = readdirSync(join(ROOT, ".claude", "rules")).filter((f) => f.endsWith(".md"));
+const skills = skillNames();
+const rules = ruleFiles();
 const claudeMd = read("CLAUDE.md");
 
 describe("skill の形", () => {
@@ -29,13 +30,16 @@ describe("skill の形", () => {
 });
 
 describe("規約（.claude/rules）", () => {
-  const files = repoFiles();
+  const files = trackedTextFiles().map((f) => f.rel);
 
   it.each(rules)("%s の paths: は、在るファイルに当たる", (f) => {
     const rule = parseRule(f.replace(/\.md$/, ""), read(`.claude/rules/${f}`));
     expect(rule.paths.length).toBeGreaterThan(0);
     for (const glob of rule.paths) {
-      expect(files.some((p) => matchesGlob(p, glob)), `${glob} に当たるファイルが無い`).toBe(true);
+      expect(
+        files.some((p) => matchesGlob(p, glob)),
+        `${glob} に当たるファイルが無い`,
+      ).toBe(true);
     }
   });
 
@@ -48,14 +52,18 @@ describe("規約（.claude/rules）", () => {
 describe("docs", () => {
   it("docs/*.md は、すべて docs/README.md の索引にある", () => {
     const index = read("docs/README.md");
-    for (const f of readdirSync(join(ROOT, "docs")).filter((f) => f.endsWith(".md") && f !== "README.md")) {
+    for (const f of sourceFiles({ roots: ["docs"], ext: "md" })
+      .map((p) => p.replace(/^docs\//, ""))
+      .filter((f) => f !== "README.md")) {
       expect(index, f).toContain(`(${f})`);
     }
   });
 
   it("CLAUDE.md と skill が指すファイルは在る", () => {
     const texts = [claudeMd, ...skills.map((s) => read(`.claude/skills/${s}/SKILL.md`))];
-    const paths = texts.flatMap((t) => [...t.matchAll(/`((?:docs|scripts|\.claude|\.codex|\.github|tests)\/[\w./-]+)`/g)].map((m) => m[1] ?? ""));
+    const paths = texts.flatMap((t) =>
+      [...t.matchAll(/`((?:docs|scripts|\.claude|\.codex|\.github|tests)\/[\w./-]+)`/g)].map((m) => m[1] ?? ""),
+    );
     // `.claude/worktrees/` は作業のたびに作る置き場（gitignore 済み）。
     for (const p of paths.filter((p) => !p.startsWith(".claude/worktrees"))) {
       expect(existsSync(join(ROOT, p.replace(/\/$/, ""))), p).toBe(true);
