@@ -5,43 +5,52 @@ GitHub の画面か API でしか持てない設定の記録。**この表が正
 
 ## ブランチの流れ
 
-作業ブランチ（`<種類>/<issue 番号>-<短い名前>`）から `main` へ直接 PR を出す。リリースの箱（`release/*`）は挟まない。
+作業ブランチ（`<種類>/<issue 番号>-<短い名前>`）から `main` へ直接 PR を出す（GitHub Flow）。中間ブランチ（`release/*` など）は挟まない。
 ブランチ名の形は CI の `quality-gate` の最初の段が検査する。
 
 ## `main` の保護
 
 | 項目 | 値 | 理由 |
 | --- | --- | --- |
-| 必須チェック | `quality-gate` の1本 | ジョブ名を並べると、足したときに張り替え忘れて素通りになる |
+| 必須チェック | `quality-gate` の1本（出し手は GitHub Actions に限る） | ジョブ名を並べると、足したときに張り替え忘れて素通りになる |
 | 最新の `main` への追従（strict） | 必須 | マージ後の `main` で CI を回さない代わり |
 | PR を経ないと入れない | 必須（承認は0人） | 直接 push を止める。1人で回すので承認の人数は置かない |
 | 管理者にも適用 | 有効 | 自分だけの抜け道を作らない |
 | force push・削除 | 禁止 | |
-| 直線の履歴 | 必須 | マージ方式を squash だけにしているので、それと揃える |
+| 直線の履歴 | 必須にしない | 中間ブランチを入れたとき、中間ブランチ → `main` を merge commit にするため |
 
 ## リポジトリの設定
 
 | 項目 | 値 | 理由 |
 | --- | --- | --- |
-| マージ方式 | squash だけ | 1つの issue が `main` の1コミットになる |
+| マージ方式 | squash だけ | 作業ブランチ → `main` は squash にし、1つの issue を `main` の1コミットにする |
 | squash のコミットの題と本文 | PR のタイトルと本文 | PR 本文の「確かめたこと」を履歴に残す |
 | マージ後のブランチの削除 | 有効 | |
 | PR のブランチを最新にするボタン | 有効 | strict を必須にしているため |
-| Dependabot alerts | 有効 | |
-| Dependabot security updates | 有効 | PR の向け先が `main` で、運用と合う |
-| Dependabot version updates | actions だけ月1回（`.github/dependabot.yml`） | actions は SHA で固定しているので、知らせてもらわないと古いまま残る |
 
-npm の依存の version updates は入れていない。PR が毎週届き、立ち上げの間は人がマージするので手が回らない。
-**再検討の条件:** AI のレビューで PR をマージする仕組みができたら入れる。
+中間ブランチを入れるときは、中間ブランチ向けを squash、中間ブランチ → `main` を merge commit にする。
+同じ `main` 向けでも元のブランチでマージ方式を分けることは GitHub の設定ではできないので、そのときに ruleset で向け先ごとに縛る。
+
+## セキュリティ
+
+public リポジトリで無料のものは全部入れている。
+
+| 項目 | 値 |
+| --- | --- |
+| Dependabot alerts | 有効 |
+| Dependabot security updates | 有効（PR は `main` 向け） |
+| Dependabot version updates | npm は週1回（minor と patch は1本にまとめ、major は依存ごと）、actions は月1回。`.github/dependabot.yml` |
+| Code scanning（CodeQL） | 既定の設定（default setup） |
+| Secret scanning・push protection | 有効（public の既定） |
+| 脆弱性の非公開報告 | 有効 |
 
 ## ラベル
 
-「次に誰が動くか」で足す。
+「次に誰が動くか」で足す。人の判断を待つラベルは置かない（人の手を減らす方針のため）。
 
 | ラベル | 付けるとき |
 | --- | --- |
-| `要判断` | エージェントが止まり、人の判断を待っている issue・PR |
-| `すり抜け` | 品質ゲートを通って `main` に入った後で見つかった不具合。どの検査を足せば止まったかを issue に書く |
+| `すり抜け` | 品質ゲートと AI のレビューを通って `main` に入った後で見つかった不具合。直すエージェントが付け、どの検査を足せば止まったかを issue に書く。件数が、AI にマージを任せ続けてよいかの物差しになる |
 
 ## 入れていないもの
 
