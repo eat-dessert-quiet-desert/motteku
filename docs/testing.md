@@ -4,13 +4,14 @@
 
 ## テストの層（拡張子だけで決める）
 
-| 拡張子            | 層         | 回し方            | 中身                                                         |
-| ----------------- | ---------- | ----------------- | ------------------------------------------------------------ |
-| `*.test.ts`       | node       | `pnpm test`       | ロジックと走査テスト（ソースを読んで規約違反を落とすもの）   |
-| `*.shell.test.ts` | shell      | `pnpm test:shell` | フック・ゲートのスクリプトをシェルごと起こすもの             |
-| `*.test.tsx`      | 実ブラウザ | まだ無い          | 最初の画面と一緒に入れる（Playwright の Chromium・headless） |
-| `*.db.test.ts`    | 実 DB      | まだ無い          | D1 に合わせて仕様 db の段で入れる                            |
+| 拡張子            | 層         | 回し方                                          | 中身                                                                 |
+| ----------------- | ---------- | ----------------------------------------------- | -------------------------------------------------------------------- |
+| `*.test.ts`       | node       | `pnpm test`                                     | ロジックと走査テスト（ソースを読んで規約違反を落とすもの）           |
+| `*.shell.test.ts` | shell      | `pnpm test:shell`                               | フック・ゲートのスクリプトをシェルごと起こすもの                     |
+| `*.test.tsx`      | 実ブラウザ | まだ無い                                        | 最初の画面と一緒に入れる（Playwright の Chromium・headless）         |
+| `*.db.test.ts`    | 実 DB      | `pnpm test` に入る（層だけなら `pnpm test:db`） | Miniflare の D1 に `migrations/` を当てて回す（`lib/testing/d1.ts`） |
 
+- 実 DB の層は、公式の `@cloudflare/vitest-pool-workers` が vitest 4 系だけに対応のため使わず、Miniflare（`@cloudflare/vite-plugin` と同じ版）を Node から起こす。テストファイルごとに空の D1 を作るので、ファイルどうしは干渉しない。同じファイルの中ではテストごとに新しい表を作って、その表の中だけを見る。
 - 全層 `TZ=UTC`（本番の Workers と同じ）。設定は `vitest.config.ts`。
 - まだ層の無い拡張子のテストを置くと `tests/test-layers.test.ts` が落ちる。
 - 走査テストのファイルの集め方は `lib/testing/sources.ts`、子プロセスの env と打ち切りは `lib/testing/child-env.ts` の1箇所に寄せる（自前で書くと走査テストが落とす）。
