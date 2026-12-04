@@ -12,7 +12,7 @@ PR を出すところからは skill `pr`。
 ## 1. issue を読む
 
 ```bash
-gh issue view <番号> --json title,body,state,labels --comments
+gh issue view <番号> --json title,body,state,labels,comments
 ```
 
 閉じている issue なら、着手してよいか聞いて止まる。
