@@ -12,7 +12,7 @@ PR を出すところからは skill `pr`。
 ## 1. issue を読む
 
 ```bash
-gh issue view <番号> --json title,body,state,labels --comments
+gh issue view <番号> --json title,body,state,labels,comments
 ```
 
 閉じている issue なら、着手してよいか聞いて止まる。
@@ -45,5 +45,6 @@ cd .claude/worktrees/<番号>-<名前> && pnpm install --frozen-lockfile
 
 ## 4. 書き始める前に
 
+- 仕様を入れる issue なら、仕様の手順0の表を見せて了承をまとめて取ってから書く。仕様と食い違う点と、GitHub 側の設定の書き込みは、その都度聞く。
 - 不具合の修正なら、**直す前に**症状を再現するテストを書いて落ちることを確かめる（直した1行の写しにしかならないなら書かず、理由を PR 本文に書く）。
 - 触るディレクトリの規約は `.claude/rules/` がファイルを開いた時点で載るので、先回りして読まない。理由や手順が要れば `docs/README.md` の索引から1文書だけ開く。
