@@ -83,4 +83,4 @@ push は SSH で、SSH の `git push` は接続を開いたまま pre-push の�
 - **入口は作成スクリプト1本。** 手・`EnterWorktree`・サブエージェント・Codex が同じ `scripts/worktree/create.sh` を通る。入口が割れると、片方の経路で作った worktree だけ用意が抜ける
 - **置き場はリポジトリの中（`.claude/worktrees/`）。** Claude Code の既定と同じ。道具ごとの除外の漏れは `tests/quality-gate-ignores.test.ts` が落とす。片づけは置き場ではなく `git worktree list` の登録から探す
 - **ブランチの種類に既定値を置かない。** 種類はコミットの中身で決まり、push した後のブランチ名は直しにくい
-- 入れていないもの（必要になったら issue から）: リポジトリ全体を見る `tsc` の直叩きを止めるフック、lint のキャッシュを別の worktree から引き継ぐ仕組み、ロックの中の通信を時間で打ち切る仕組み（いまロックの中で通信するコマンドが無い。lockfile の検査は通信しないことを確かめた）
+- **ロックの中の通信を時間で打ち切る仕組みは入れていない。** ロックを持ったまま返らないコマンドがあると全 worktree の push が止まるが、いまロックの中で通信するコマンドは無い（lockfile の検査は通信しないことを確かめた）。ロックの中に `git fetch` などを足すときに入れる
