@@ -101,20 +101,35 @@ const MUST_DENY: readonly Case[] = [
     tool: "mcp__playwright__browser_network_request",
     input: { request: { url: "https://MOTTEKU.example.workers.dev/api" } },
   },
+  // issue を閉じるキーワードが無い PR
+  { input: 'gh pr create --title x --body "## 何を直したか"' },
+  { input: 'gh pr create --title x --body "Closes #"' },
+  { input: 'gh pr create --title x --body "<!-- Closes #1 -->"' },
+  { input: 'gh pr create --title x --body "issue 12 を直した。#12"' },
+  { input: "gh pr create --title x --body-file - <<'EOF'\n## 何を直したか\n\n直した\nEOF" },
 ];
 
 const MUST_ALLOW: readonly Case[] = [
   // 引用符の中・ヒアドキュメントの本文・検索語にだけ出るもの
-  { input: 'gh pr create --title "x" --body "a; gh pr merge 1"' },
+  { input: 'gh pr create --title "x" --body "a; gh pr merge 1 Closes #1"' },
   { input: 'git commit -m "gh pr merge を止める"' },
   { input: 'grep -rn "gh pr merge" .claude' },
   { input: "cat <<'EOF' > scratch/body.md\ngh pr merge 1\ngit stash\nEOF" },
-  { input: 'gh pr create --body "Read(.env) を塞ぐ"' },
+  { input: 'gh pr create --body "Read(.env) を塞ぐ Closes #1"' },
   { input: 'grep -n "pkill" docs/agents.md' },
   // 設計メモ（重い判断の差分が無い・git が読めない場所では黙る。止める側の行列は design-memo.shell.test.ts）
-  { input: 'gh pr create --title "x" --body "依存を足す CREATE TABLE lib/db"' },
+  { input: 'gh pr create --title "x" --body "依存を足す CREATE TABLE lib/db Closes #1"' },
   { input: "gh pr create --title x --body-file scratch/body.md" },
   { input: 'grep -rn "gh pr create" .claude/skills' },
+  // issue を閉じるキーワード（活用形・別リポジトリ・URL・参照だけ）と、本文を読めないもの
+  { input: 'gh pr create --title x --body "Closes #12"' },
+  { input: 'gh pr create --title x --body "fixes #3"' },
+  { input: 'gh pr create --title x --body "Resolves: #4"' },
+  { input: 'gh pr create --title x --body "Refs #5"' },
+  { input: 'gh pr create --title x --body "closed o/r#6"' },
+  { input: 'gh pr create --title x --body "Closes https://github.com/o/r/issues/7"' },
+  { input: "gh pr create --title x --body-file - <<'EOF'\n## 何を直したか\n\nCloses #8\nEOF" },
+  { input: "gh pr create --fill" },
   // ふつうの git
   { input: "git merge origin/main" },
   { input: "git push -u origin HEAD" },

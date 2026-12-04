@@ -6,7 +6,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { addedDependencies, addedLayers, addedTables, readPrCreate } from "../../.claude/hooks/checks/design-memo.ts";
+import { addedDependencies, addedLayers, addedTables } from "../../.claude/hooks/checks/design-memo.ts";
+import { readPrCreate } from "../../.claude/hooks/lib/pr-create.ts";
 import { commandsOf } from "../../.claude/hooks/lib/shell.ts";
 
 const DIR = mkdtempSync(join(tmpdir(), "motteku-design-memo-"));

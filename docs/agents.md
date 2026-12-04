@@ -9,16 +9,17 @@ Claude Code と Codex の両方で、同じ指示・skill・歯止めが効く�
 1. **`.claude/settings.json` の deny / ask**: 先頭一致で止める。Codex には `.codex/rules/claude-permissions.rules` に写してある。
 2. **PreToolUse のフック（`.claude/hooks/`）**: コマンドを `unbash` で構文解析し、`&&` の後ろ・`$(…)` の中・`bash -c` の本文・`sudo` などの包みの中まで見て止める。先頭一致で書けない形はここが受け持つ。
 
-| 止めるもの                                                                            | 理由                                                  | 置き場                                        |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------- |
-| PR のマージ（`gh pr merge`・`gh api` のマージ系）と `main` への push                  | 入れてよいかの判断はエージェントから見えない          | settings の deny・`checks/merge.ts`           |
-| `.env*`・`.dev.vars*` の読み書き（雛形の `*.example` は通す）                         | 秘密の値をエージェントの文脈に入れない                | settings の deny・`checks/secret-files.ts`    |
-| `git stash`・`git config` の書き込み・本体のクローンでのブランチ切り替え              | 全 worktree で共有している                            | `checks/shared-git.ts`                        |
-| 名前一致の `pkill` / `killall`（自分の worktree に絞れていないもの）                  | 別の worktree や人の dev サーバーまで落とす           | `checks/local-cleanup.ts`                     |
-| 重い判断（新しい依存・テーブル・層）を含むのに設計メモへのリンクが無い `gh pr create` | 承認を待たずに入れた跡になる（`docs/design-memo.md`） | `checks/design-memo.ts`                       |
-| issue・リポジトリ・リリースの削除、コメントの `--delete-last`                         | 取り消せない                                          | settings の deny                              |
-| Playwright で本番のホスト（`motteku.<…>.workers.dev`）を開く・叩く                    | ログイン無しで実在の集まりの表を書き換えられる        | `checks/prod-browser.ts`（`docs/browser.md`） |
-| デプロイと `wrangler secret`                                                          | 本番に効く。人がその場で判断する                      | settings の ask                               |
+| 止めるもの                                                                            | 理由                                                                           | 置き場                                        |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| PR のマージ（`gh pr merge`・`gh api` のマージ系）と `main` への push                  | 入れてよいかの判断はエージェントから見えない                                   | settings の deny・`checks/merge.ts`           |
+| `.env*`・`.dev.vars*` の読み書き（雛形の `*.example` は通す）                         | 秘密の値をエージェントの文脈に入れない                                         | settings の deny・`checks/secret-files.ts`    |
+| `git stash`・`git config` の書き込み・本体のクローンでのブランチ切り替え              | 全 worktree で共有している                                                     | `checks/shared-git.ts`                        |
+| 名前一致の `pkill` / `killall`（自分の worktree に絞れていないもの）                  | 別の worktree や人の dev サーバーまで落とす                                    | `checks/local-cleanup.ts`                     |
+| 重い判断（新しい依存・テーブル・層）を含むのに設計メモへのリンクが無い `gh pr create` | 承認を待たずに入れた跡になる（`docs/design-memo.md`）                          | `checks/design-memo.ts`                       |
+| 本文に `Closes #<番号>`（閉じない PR は `Refs #<番号>`）が無い `gh pr create`         | マージしても issue が閉じない。警告を挟まず最初から止める（直し方が1行で済む） | `checks/closes-issue.ts`                      |
+| issue・リポジトリ・リリースの削除、コメントの `--delete-last`                         | 取り消せない                                                                   | settings の deny                              |
+| Playwright で本番のホスト（`motteku.<…>.workers.dev`）を開く・叩く                    | ログイン無しで実在の集まりの表を書き換えられる                                 | `checks/prod-browser.ts`（`docs/browser.md`） |
+| デプロイと `wrangler secret`                                                          | 本番に効く。人がその場で判断する                                               | settings の ask                               |
 
 フックは判定できないとき（入力が壊れている・構文が解析できない）は何もせず通す。フックの故障で日常の作業が止まる方が害が大きく、最後の砦は settings の deny にある。
 網羅はしていない（変数で名前を組み立てれば通る）。塞ぐのはうっかりの操作で、意図的な回避は指示書で禁じている。
