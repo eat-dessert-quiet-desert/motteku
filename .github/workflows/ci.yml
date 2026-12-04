@@ -54,5 +54,9 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # 実ブラウザの層（*.test.tsx）の Chromium。窓の出ない headless shell だけを、OS の依存ごと入れる。
+      - name: テスト用のブラウザ
+        run: pnpm exec playwright install --only-shell --with-deps chromium
+
       - name: 品質ゲート
         run: pnpm gate

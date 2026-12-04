@@ -10,33 +10,48 @@ import {
   ANY_JSON,
   BROWSER_LOCALE,
   LOCAL_TIME,
+  FORM_ACTION,
+  HAND_MADE_ACTION_ROW,
+  ICON_LIBRARY,
+  RAW_HEADING,
+  RAW_HREF,
+  RAW_SQL_TYPES,
+  RAW_SUBMIT_BUTTON,
+  ROLE_DIALOG,
   SCRIPT_ARGS,
+  UI_OWNERS,
+  UI_PARTS,
   type RestrictedSyntax,
 } from "./restricted-syntax.ts";
 
 const linter = new Linter();
 
 /** コードの各行のうち、落ちた行の番号。 */
-function flaggedLines(code: string, group: readonly RestrictedSyntax[]): number[] {
+function flaggedLines(code: string, group: readonly RestrictedSyntax[], filename = "sample.ts"): number[] {
   const messages = linter.verify(
     code,
     [
       {
-        files: ["**/*.ts"],
+        files: ["**/*.ts", "**/*.tsx"],
         languageOptions: { parser: tseslint.parser },
         rules: { "no-restricted-syntax": ["error", ...group] },
       },
     ],
-    { filename: "sample.ts" },
+    { filename },
   );
   return [...new Set(messages.map((m) => m.line))];
 }
 
 /** 1行1形の見本。`// ✗` の付いた行だけが落ちるはず。 */
-function expectFlagged(code: string, group: readonly RestrictedSyntax[]) {
+function expectFlagged(code: string, group: readonly RestrictedSyntax[], filename = "sample.ts") {
   const expected = code.split("\n").flatMap((line, i) => (line.includes("// ✗") ? [i + 1] : []));
   expect(expected.length).toBeGreaterThan(0);
-  expect(flaggedLines(code, group)).toEqual(expected);
+  expect(flaggedLines(code, group, filename)).toEqual(expected);
+}
+
+/** JSX の見本（1行1形）。行末に `// ✗` の付いた行だけが落ちるはず。 */
+function expectFlaggedJsx(lines: readonly string[], group: readonly RestrictedSyntax[]) {
+  expectFlagged(lines.join("\n"), group, "sample.tsx");
 }
 
 describe("禁じた書き方のセレクタ", () => {
@@ -127,6 +142,109 @@ describe("禁じた書き方のセレクタ", () => {
   });
 });
 
+describe("画面の部品へ寄せる書き方のセレクタ", () => {
+  const head = `declare const f: () => Promise<void>; declare function Form(p: object): null; declare function redirect(u: string): never; declare const router: { push(u: string): void }; declare const id: string; declare function sheetPath(id: string): string;`;
+
+  it("フォーム: 素の <form action> を落とし、Form と action の無い form は通す", () => {
+    expectFlaggedJsx(
+      [
+        head,
+        `export const a = <form action={f} />; // ✗`,
+        `export const b = <Form action={f} />;`,
+        `export const c = <form onSubmit={f} />;`,
+      ],
+      FORM_ACTION,
+    );
+  });
+
+  it("送信ボタン: type=submit の button と input を落とし、type=button は通す", () => {
+    expectFlaggedJsx(
+      [
+        head,
+        `export const a = <button type="submit">作る</button>; // ✗`,
+        `export const b = <input type="submit" />; // ✗`,
+        `export const c = <button type="button">足す</button>;`,
+      ],
+      RAW_SUBMIT_BUTTON,
+    );
+  });
+
+  it("操作行: flex・justify-end・gap が揃った行を落とし、どれかが欠けたものは通す", () => {
+    expectFlaggedJsx(
+      [
+        head,
+        `export const a = <div className="mt-4 flex justify-end gap-2" />; // ✗`,
+        `export const b = <div className="flex items-center gap-2" />;`,
+        `export const c = <div className="flex justify-end" />;`,
+      ],
+      HAND_MADE_ACTION_ROW,
+    );
+  });
+
+  it("モーダル: role=dialog・alertdialog と <dialog> を落とし、ほかの role は通す", () => {
+    expectFlaggedJsx(
+      [
+        head,
+        `export const a = <div role="dialog" />; // ✗`,
+        `export const b = <div role="alertdialog" />; // ✗`,
+        `export const c = <dialog open />; // ✗`,
+        `export const d = <div role="status" />;`,
+      ],
+      ROLE_DIALOG,
+    );
+  });
+
+  it("見出し・アイコン: 素の h1〜h6 と lucide-react の import を落とす", () => {
+    expectFlaggedJsx(
+      [head, `export const a = <h1>表</h1>; // ✗`, `export const b = <h6>表</h6>; // ✗`, `export const c = <p>表</p>;`],
+      RAW_HEADING,
+    );
+    expectFlaggedJsx(
+      [
+        `import { Plus } from "lucide-react"; // ✗`,
+        `import { ICONS } from "./icons.ts";`,
+        `export const a = [Plus, ICONS];`,
+      ],
+      ICON_LIBRARY,
+    );
+  });
+
+  it("URL: 手書きの href・redirect・router.push を落とし、lib/href.ts の関数と外部の URL は通す", () => {
+    expectFlaggedJsx(
+      [
+        head,
+        `export const a = <a href="/o/x">幹事</a>; // ✗`,
+        `export const b = <a href={"/s/x"}>参加</a>; // ✗`,
+        "export const c = <a href={`/s/${id}`}>参加</a>; // ✗",
+        `export function d() { redirect("/"); } // ✗`,
+        "export function e() { redirect(`/o/${id}`); } // ✗",
+        `export function g() { router.push("/s/x"); } // ✗`,
+        `export const h = <a href={sheetPath(id)}>参加</a>;`,
+        `export const i = <a href="https://example.com">外</a>;`,
+        `export function j() { redirect(sheetPath(id)); }`,
+      ],
+      RAW_HREF,
+    );
+  });
+});
+
+describe("生の SQL 式のセレクタ", () => {
+  it("mapWith の無い sql<Date> と生の count( を落とし、mapWith 付きと count() は通す", () => {
+    expectFlagged(
+      [
+        `declare const sql: any; declare function count(): unknown;`,
+        "export const a = sql<Date>`max(created_at)`; // ✗",
+        "export const b = sql<number>`count(*)`; // ✗",
+        "export const c = sql<number>`coalesce(sum(q), 0), COUNT (id)`; // ✗",
+        "export const d = sql<Date>`max(created_at)`.mapWith(Number);",
+        "export const e = sql<number>`coalesce(sum(q), 0)`.mapWith(Number);",
+        "export const f = count();",
+      ].join("\n"),
+      RAW_SQL_TYPES,
+    );
+  });
+});
+
 describe("eslint.config.mjs の範囲", () => {
   const eslint = new ESLint({ cwd: REPO_ROOT });
 
@@ -139,6 +257,63 @@ describe("eslint.config.mjs の範囲", () => {
 
   const has = (selectors: Set<string>, group: readonly RestrictedSyntax[]) =>
     group.every((g) => selectors.has(g.selector));
+
+  it("画面の部品の項目は app/・components/・lib/ に掛かり、部品そのものだけが自分の項目を外す（名指しが当たっている）", async () => {
+    for (const rel of ["app/page.tsx", "components/sheets/ItemRows.tsx", "lib/sheets/actions.ts"]) {
+      const selectors = await selectorsFor(rel);
+      expect(
+        UI_PARTS.every((g) => has(selectors, g)),
+        rel,
+      ).toBe(true);
+    }
+    expect([...UI_OWNERS.keys()].length).toBeGreaterThan(0);
+    for (const [rel, own] of UI_OWNERS) {
+      const selectors = await selectorsFor(rel);
+      expect(has(selectors, own), `${rel} が自分の項目を外していない`).toBe(false);
+      expect(
+        UI_PARTS.filter((g) => g !== own).every((g) => has(selectors, g)),
+        `${rel} がほかの項目まで外している`,
+      ).toBe(true);
+    }
+  });
+
+  it("画面のファイルだけが DB 層の import で落ちる", async () => {
+    const config = async (rel: string) =>
+      ((await eslint.calculateConfigForFile(rel)) as { rules?: Record<string, unknown[]> }).rules?.[
+        "no-restricted-imports"
+      ];
+    for (const rel of ["app/page.tsx", "components/Form.tsx"]) expect(await config(rel), rel).toBeDefined();
+    expect(await config("lib/sheets/organizer-page.ts")).toBeUndefined();
+    const messages = linter.verify(
+      [
+        'import { db } from "../../lib/db/index.ts";',
+        'import { href } from "../../lib/href.ts";',
+        'import { x } from "../lib/dbx.ts";',
+      ].join("\n"),
+      { rules: { "no-restricted-imports": (await config("app/page.tsx")) as Linter.RuleEntry } },
+      { filename: "sample.js" },
+    );
+    expect(messages.map((m) => m.line)).toEqual([1]);
+  });
+
+  it("confirm と alert は、画面のファイルで裸の呼び出しと window. の両方が落ちる", async () => {
+    const config = (await eslint.calculateConfigForFile("components/Form.tsx")) as { rules?: Linter.RulesRecord };
+    const pick = (name: string): Linter.RuleEntry => config.rules?.[name] ?? "off";
+    const rules: Linter.RulesRecord = {
+      "no-restricted-globals": pick("no-restricted-globals"),
+      "no-restricted-properties": pick("no-restricted-properties"),
+    };
+    const messages = linter.verify(
+      ['confirm("x");', 'window.alert("x");', 'globalThis.confirm("x");', 'console.log("x");'].join("\n"),
+      { rules },
+      { filename: "sample.js" },
+    );
+    expect(messages.map((m) => `${m.line}:${m.ruleId ?? ""}`)).toEqual([
+      "1:no-restricted-globals",
+      "2:no-restricted-properties",
+      "3:no-restricted-properties",
+    ]);
+  });
 
   it.each([
     // [パス, 区分値, 引数, 時刻, JSON]（ブラウザの言語は全部に掛かる）

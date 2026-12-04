@@ -30,23 +30,24 @@
 
 方針を変えるときの直し漏れを防ぐため。まだ共通の形が見えないうちは2箇所までにとどめ、3箇所目が出たら必ず括り出す。寄せ先の名前は `CLAUDE.md` にも書いてある。
 
-| 判断                                                   | 寄せ先                                                | 状態                    |
-| ------------------------------------------------------ | ----------------------------------------------------- | ----------------------- |
-| 幹事と参加者のどちらとして通すか（リンクの値で決める） | `lib/access/`                                         | #17 で作り #18 で固める |
-| ページと書き込みの入口、止まる理由、書き込みの結果の型 | `lib/access/`                                         | #17                     |
-| 区分値の許可値                                         | `lib/db/values.ts`（判定は型ガード `isAllowed`）      | ある                    |
-| リンクの値（推測できない値）の生成とハッシュ           | `lib/access/link-token.ts`                            | ある                    |
-| DB への接続                                            | `lib/db/`（`docs/db.md`）                             | ある                    |
-| 暦日の切り方（タイムゾーン）                           | `lib/time.ts`                                         | ある                    |
-| 画面をまたぐ文言                                       | `lib/copy/`                                           | #17                     |
-| 画面の部品（フォーム・送信・確認）                     | `components/` の直下                                  | #17                     |
-| 環境の定義（Workers と D1 の束縛）                     | `cloudflare.config.ts`                                | ある                    |
-| JSON の読み取り（`any` に落とさない）                  | `lib/json.ts`                                         | ある                    |
-| フォームの値の読み取り（上限・NUL の除去）             | `lib/forms.ts`                                        | ある                    |
-| スクリプトの引数                                       | `scripts/lib/args.ts`                                 | ある                    |
-| 外部のサービスを呼ぶ口                                 | 呼ぶものが無い                                        | 呼ぶ段で issue を立てる |
-| 走査テストのファイルの集め方・import の読み方          | `lib/testing/sources.ts`・`lib/testing/ts-project.ts` | ある                    |
-| 子プロセスの env と打ち切り                            | `lib/testing/child-env.ts`                            | ある                    |
+| 判断                                                   | 寄せ先                                                | 状態                     |
+| ------------------------------------------------------ | ----------------------------------------------------- | ------------------------ |
+| 幹事と参加者のどちらとして通すか（リンクの値で決める） | `lib/access/`（`sheet-entry.ts`・`sheet-lookup.ts`）  | ある。#18 で固める       |
+| ページと書き込みの入口、止まる理由、書き込みの結果の型 | `lib/access/`（結果の型は `action-state.ts`）         | ある                     |
+| 区分値の許可値                                         | `lib/db/values.ts`（判定は型ガード `isAllowed`）      | ある                     |
+| リンクの値（推測できない値）の生成とハッシュ           | `lib/access/link-token.ts`                            | ある                     |
+| DB への接続                                            | `lib/db/`（`docs/db.md`）                             | ある                     |
+| 暦日の切り方（タイムゾーン）                           | `lib/time.ts`                                         | ある                     |
+| 画面をまたぐ文言                                       | `lib/copy/`                                           | ある                     |
+| 画面の部品（フォーム・送信・見出し・アイコン）         | `components/` の直下（`.claude/rules/ui.md`）         | ある。確認は使う段で作る |
+| 画面の URL                                             | `lib/href.ts`                                         | ある                     |
+| 環境の定義（Workers と D1 の束縛）                     | `cloudflare.config.ts`                                | ある                     |
+| JSON の読み取り（`any` に落とさない）                  | `lib/json.ts`                                         | ある                     |
+| フォームの値の読み取り（上限・NUL の除去）             | `lib/forms.ts`                                        | ある                     |
+| スクリプトの引数                                       | `scripts/lib/args.ts`                                 | ある                     |
+| 外部のサービスを呼ぶ口                                 | 呼ぶものが無い                                        | 呼ぶ段で issue を立てる  |
+| 走査テストのファイルの集め方・import の読み方          | `lib/testing/sources.ts`・`lib/testing/ts-project.ts` | ある                     |
+| 子プロセスの env と打ち切り                            | `lib/testing/child-env.ts`                            | ある                     |
 
 ## 入れないと決めた機能
 
@@ -61,12 +62,12 @@
 
 Next.js の API を使う前に `node_modules/vinext/README.md` の対応表を確かめる（学習データの Next.js と挙動が違うことがある）。この表に効くものを抜き出した。
 
-| 機能                                      | vinext での扱い                                                 | ここでの扱い                                        |
-| ----------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------- |
-| `cacheComponents`                         | 一部だけ（キャッシュの設定・タグ・部分的な殻が Next.js と違う） | 入れない（上の表）                                  |
-| `typedRoutes`                             | `PageProps`・`LayoutProps` は作られるが、Link の型は作られない  | リンク切れを型で落とす仕組みは #17 で読み替える     |
-| `next/image`・`next/font`                 | ビルド時の最適化・自前配信が無い（実行時に読む）                | 画像とフォントを足すときに確かめる                  |
-| `reactStrictMode`                         | App Router では StrictMode で包まれない                         | 副作用の二重実行での検出に頼らない                  |
-| `next-auth`・`@auth/nextjs`               | 動かない                                                        | 使わない（ログインが要るなら better-auth を比べる） |
-| `next.config` の `cacheHandler`           | 無視される（`vinext({ cache })` で設定する）                    | キャッシュを足すときに確かめる                      |
-| `preferredRegion`・`runtime` での置き場所 | 無視される                                                      | 使わない                                            |
+| 機能                                      | vinext での扱い                                                 | ここでの扱い                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cacheComponents`                         | 一部だけ（キャッシュの設定・タグ・部分的な殻が Next.js と違う） | 入れない（上の表）                                                                                                                         |
+| `typedRoutes`                             | `PageProps`・`LayoutProps` は作られるが、Link の型は作られない  | 入れて `PageProps` で受ける（`vinext typegen` は `pnpm typecheck` が回す）。href は `lib/href.ts` の関数だけで作り、手書きは lint が落とす |
+| `next/image`・`next/font`                 | ビルド時の最適化・自前配信が無い（実行時に読む）                | 画像とフォントを足すときに確かめる                                                                                                         |
+| `reactStrictMode`                         | App Router では StrictMode で包まれない                         | 副作用の二重実行での検出に頼らない                                                                                                         |
+| `next-auth`・`@auth/nextjs`               | 動かない                                                        | 使わない（ログインが要るなら better-auth を比べる）                                                                                        |
+| `next.config` の `cacheHandler`           | 無視される（`vinext({ cache })` で設定する）                    | キャッシュを足すときに確かめる                                                                                                             |
+| `preferredRegion`・`runtime` での置き場所 | 無視される                                                      | 使わない                                                                                                                                   |
