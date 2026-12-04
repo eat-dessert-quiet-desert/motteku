@@ -15,7 +15,7 @@ Claude Code と Codex の両方で、同じ指示・skill・歯止めが効く�
 | `.env*`・`.dev.vars*` の読み書き（雛形の `*.example` は通す）                         | 秘密の値をエージェントの文脈に入れない                                         | settings の deny・`checks/secret-files.ts`    |
 | `git stash`・`git config` の書き込み・本体のクローンでのブランチ切り替え              | 全 worktree で共有している                                                     | `checks/shared-git.ts`                        |
 | 名前一致の `pkill` / `killall`（自分の worktree に絞れていないもの）                  | 別の worktree や人の dev サーバーまで落とす                                    | `checks/local-cleanup.ts`                     |
-| 重い判断（新しい依存・テーブル・層）を含むのに設計メモへのリンクが無い `gh pr create` | 承認を待たずに入れた跡になる（`docs/design-memo.md`）                          | `checks/design-memo.ts`                       |
+| 重い判断（新しい依存・テーブル・層）を含むのに設計メモへのリンクが無い `gh pr create` | 設計メモを書かずに入れた跡になる（`docs/design-memo.md`）                      | `checks/design-memo.ts`                       |
 | 本文に `Closes #<番号>`（閉じない PR は `Refs #<番号>`）が無い `gh pr create`         | マージしても issue が閉じない。警告を挟まず最初から止める（直し方が1行で済む） | `checks/closes-issue.ts`                      |
 | issue・リポジトリ・リリースの削除、コメントの `--delete-last`                         | 取り消せない                                                                   | settings の deny                              |
 | Playwright で本番のホスト（`motteku.<…>.workers.dev`）を開く・叩く                    | ログイン無しで実在の集まりの表を書き換えられる                                 | `checks/prod-browser.ts`（`docs/browser.md`） |
