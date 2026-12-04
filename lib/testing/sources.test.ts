@@ -13,6 +13,8 @@ const ALLOWED_OWN_WALK: Record<string, string> = {
   "lib/testing/sources.ts": "走査そのものの実体",
   "scripts/delegate-target.ts": "Codex のセッションの記録（リポジトリの外）を探す",
   ".claude/hooks/lib/rules.ts": "フックの本体。テストの土台に依存させない",
+  "scripts/lib/browser-cache.ts":
+    "事前バンドルの置き場（node_modules の下）から、持ち主の居ない pid の置き場を探す。ソースは読まない",
 };
 
 describe("走査の土台", () => {

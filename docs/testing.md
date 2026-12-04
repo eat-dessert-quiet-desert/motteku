@@ -4,16 +4,18 @@
 
 ## テストの層（拡張子だけで決める）
 
-| 拡張子            | 層         | 回し方                                          | 中身                                                                 |
-| ----------------- | ---------- | ----------------------------------------------- | -------------------------------------------------------------------- |
-| `*.test.ts`       | node       | `pnpm test`                                     | ロジックと走査テスト（ソースを読んで規約違反を落とすもの）           |
-| `*.shell.test.ts` | shell      | `pnpm test:shell`                               | フック・ゲートのスクリプトをシェルごと起こすもの                     |
-| `*.test.tsx`      | 実ブラウザ | まだ無い                                        | 最初の画面と一緒に入れる（Playwright の Chromium・headless）         |
-| `*.db.test.ts`    | 実 DB      | `pnpm test` に入る（層だけなら `pnpm test:db`） | Miniflare の D1 に `migrations/` を当てて回す（`lib/testing/d1.ts`） |
+| 拡張子            | 層         | 回し方                                               | 中身                                                                 |
+| ----------------- | ---------- | ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `*.test.ts`       | node       | `pnpm test`                                          | ロジックと走査テスト（ソースを読んで規約違反を落とすもの）           |
+| `*.shell.test.ts` | shell      | `pnpm test:shell`                                    | フック・ゲートのスクリプトをシェルごと起こすもの                     |
+| `*.test.tsx`      | 実ブラウザ | `pnpm test` に入る（層だけなら `pnpm test:browser`） | 部品を描いて押す（Playwright の Chromium・headless・390×844・ja-JP） |
+| `*.db.test.ts`    | 実 DB      | `pnpm test` に入る（層だけなら `pnpm test:db`）      | Miniflare の D1 に `migrations/` を当てて回す（`lib/testing/d1.ts`） |
 
 - 実 DB の層は、公式の `@cloudflare/vitest-pool-workers` が vitest 4 系だけに対応のため使わず、Miniflare（`@cloudflare/vite-plugin` と同じ版）を Node から起こす。テストファイルごとに空の D1 を作るので、ファイルどうしは干渉しない。同じファイルの中ではテストごとに新しい表を作って、その表の中だけを見る。
-- 全層 `TZ=UTC`（本番の Workers と同じ）。設定は `vitest.config.ts`。
-- まだ層の無い拡張子のテストを置くと `tests/test-layers.test.ts` が落ちる。
+- node と db の層は `TZ=UTC`（本番の Workers と同じ）。実ブラウザの層は参加者と同じ `ja-JP`・`Asia/Tokyo`（`scripts/lib/browser-locale.ts`）。設定は `vitest.config.ts`。
+- 実ブラウザの層は jsdom を使わない。アプリと同じ CSS（`app/globals.css`）を読み、部品は `lib/testing/render.tsx` で描く。事前バンドルは毎回作り直し、置き場は vitest のプロセスごとに分ける（`scripts/lib/browser-cache.ts`。同じ作業場所で別の vitest が起動しても足元が消えない）。毎テストの前にポインタを画面外へ退かす（`lib/testing/browser-setup.ts`）。失敗時のスクショは出さない。
+- ブラウザは headless shell だけを入れる（手元は `pnpm exec playwright install --only-shell chromium`、CI は `--with-deps` を付けて `ci.yml` が入れる）。
+- どの層でも走らないテストを置くと `tests/test-layers.test.ts` が落ちる。
 - 走査テストのファイルの集め方は `lib/testing/sources.ts`、子プロセスの env と打ち切りは `lib/testing/child-env.ts` の1箇所に寄せる（自前で書くと走査テストが落とす）。
 - 各走査テストには「空振りしていない」it（件数の下限と、陽性・陰性の見本）を置く。報告は `相対パス:行（理由）` の配列で、直し方は失敗の文に書く。
 
@@ -21,14 +23,17 @@
 
 1ファイルで決まる規約は走査テストではなく、型（`tsconfig.json`）と lint（`eslint.config.mjs`）で落とす。lint の範囲と見本は `lib/eslint/` のテストが確かめる。
 
-| 落とすもの                                                       | 置き場                                                                      | 代わりに使うもの                                                               |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 添字の結果を「必ずある」と読む・`!`                              | 全体（`noUncheckedIndexedAccess` と lint）                                  | 分割代入の既定値・`?.`・無ければ理由つきで throw                               |
-| `as` で広げた `includes`                                         | 全体                                                                        | `isAllowed`（`lib/collections.ts`）                                            |
-| ローカル TZ の Date の API・`toISOString().slice()`・`as DayKey` | `app/`・`components/`・`lib/`（テストを除く）                               | `lib/time.ts`                                                                  |
-| `JSON.parse`・`Array.isArray`                                    | `app/`・`components/`・`lib/`（テストを除く）                               | `lib/json.ts`                                                                  |
-| `process.argv` の手書き・フラグの文字列の比較                    | `scripts/`（テストを除く）                                                  | `cliArgs()`・`parseCliArgs()`（`scripts/lib/args.ts`）                         |
-| コメント・空行を除いて 400 行を超えるファイル                    | `app/`・`components/`・`lib/`・`scripts/`・`.claude/hooks/`（テストを除く） | 意味の切れ目で割る。既存の超過だけ `lib/eslint/max-lines-ledger.ts` の天井まで |
+| 落とすもの                                                                                                                              | 置き場                                                                      | 代わりに使うもの                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 添字の結果を「必ずある」と読む・`!`                                                                                                     | 全体（`noUncheckedIndexedAccess` と lint）                                  | 分割代入の既定値・`?.`・無ければ理由つきで throw                               |
+| `as` で広げた `includes`                                                                                                                | 全体                                                                        | `isAllowed`（`lib/collections.ts`）                                            |
+| ローカル TZ の Date の API・`toISOString().slice()`・`as DayKey`                                                                        | `app/`・`components/`・`lib/`（テストを除く）                               | `lib/time.ts`                                                                  |
+| `JSON.parse`・`Array.isArray`                                                                                                           | `app/`・`components/`・`lib/`（テストを除く）                               | `lib/json.ts`                                                                  |
+| `process.argv` の手書き・フラグの文字列の比較                                                                                           | `scripts/`（テストを除く）                                                  | `cliArgs()`・`parseCliArgs()`（`scripts/lib/args.ts`）                         |
+| 素の `<form action>`・`<button type="submit">`・手書きの操作行・`role="dialog"`・`<h1>`〜`<h6>`・`lucide-react` の import・手書きの URL | `app/`・`components/`・`lib/`（寄せ先の部品そのものは自分の項目だけ外す）   | `components/` 直下の部品・`lib/href.ts`（`.claude/rules/ui.md`）               |
+| `confirm()`・`alert()`（裸と `window.` の両方）                                                                                         | `app/`・`components/`・`lib/`                                               | 確認が要る操作が出たら ConfirmDialog を作る                                    |
+| 画面から `lib/db/` の import・`.mapWith()` の無い `sql<Date>`・生の `count(`                                                            | 画面は `app/`・`components/`、SQL は `lib/`                                 | `lib/<ドメイン>/` の名前の付いた関数・drizzle の `count()`                     |
+| コメント・空行を除いて 400 行を超えるファイル                                                                                           | `app/`・`components/`・`lib/`・`scripts/`・`.claude/hooks/`（テストを除く） | 意味の切れ目で割る。既存の超過だけ `lib/eslint/max-lines-ledger.ts` の天井まで |
 
 - 厳格オプションは最初から全部入れた（入れた時点の違反は0件）。後から足すオプションで違反が出るなら、別の tsconfig で数えたファイルごとの件数を台帳にし、減る一方にする。
 - 行数の台帳は増えたら落ち、減ったら「天井を下げる」「外す」と言って落ちる。割るときは1ファイル1PRで挙動を変えず、元のファイルを再輸出の入口として残す。

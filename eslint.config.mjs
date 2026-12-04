@@ -8,7 +8,19 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import { MAX_LINES_LEDGER } from "./lib/eslint/max-lines-ledger.ts";
 import { MAX_LINES, maxLinesRule } from "./lib/eslint/max-lines.ts";
-import { ALLOWED_VALUES, ANY_JSON, BROWSER_LOCALE, LOCAL_TIME, SCRIPT_ARGS } from "./lib/eslint/restricted-syntax.ts";
+import {
+  ALLOWED_VALUES,
+  ANY_JSON,
+  BROWSER_LOCALE,
+  DIALOG_GLOBALS,
+  DIALOG_PROPERTIES,
+  LOCAL_TIME,
+  RAW_SQL_TYPES,
+  SCREEN_DB_IMPORTS,
+  SCRIPT_ARGS,
+  UI_OWNERS,
+  UI_PARTS,
+} from "./lib/eslint/restricted-syntax.ts";
 
 const TS = "**/*.{ts,tsx,mts}";
 const TESTS = ["**/*.test.ts", "**/*.test.tsx"];
@@ -21,6 +33,17 @@ const APP_TOOLS = ["lib/testing/**", "lib/eslint/**", ...TESTS];
  * 中身と理由は lib/eslint/restricted-syntax.ts。
  */
 const restricted = (...groups) => ({ "no-restricted-syntax": ["error", ...groups.flat()] });
+
+/** アプリの中身に掛ける組。`except` は部品そのもの（UI_OWNERS）が外す項目。 */
+const appRestricted = (except = null) =>
+  restricted(
+    ALLOWED_VALUES,
+    LOCAL_TIME,
+    ANY_JSON,
+    BROWSER_LOCALE,
+    RAW_SQL_TYPES,
+    ...UI_PARTS.filter((g) => g !== except),
+  );
 
 export default defineConfig(
   globalIgnores([
@@ -66,7 +89,21 @@ export default defineConfig(
     ignores: TESTS,
     rules: { "motteku/max-lines": ["error", { max: MAX_LINES, root: import.meta.dirname, ledger: MAX_LINES_LEDGER }] },
   },
-  { files: APP, ignores: APP_TOOLS, rules: restricted(ALLOWED_VALUES, LOCAL_TIME, ANY_JSON, BROWSER_LOCALE) },
+  {
+    files: APP,
+    ignores: APP_TOOLS,
+    rules: {
+      ...appRestricted(),
+      "no-restricted-globals": ["error", ...DIALOG_GLOBALS],
+      "no-restricted-properties": ["error", ...DIALOG_PROPERTIES],
+    },
+  },
+  {
+    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", SCREEN_DB_IMPORTS] },
+  },
+  // 共通部品そのものだけは、自分が寄せ先になっている項目を外す。
+  ...[...UI_OWNERS].map(([file, group]) => ({ files: [file], rules: appRestricted(group) })),
   // 道具そのものの中だけは、禁じた形で書く。
   { files: ["lib/time.ts"], rules: restricted(ALLOWED_VALUES, ANY_JSON, BROWSER_LOCALE) },
   { files: ["lib/json.ts"], rules: restricted(ALLOWED_VALUES, LOCAL_TIME, BROWSER_LOCALE) },

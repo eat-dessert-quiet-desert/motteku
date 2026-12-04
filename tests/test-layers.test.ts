@@ -29,6 +29,7 @@ const runs = (project: Project, file: string) =>
 function expected(file: string): string {
   if (file.endsWith(".shell.test.ts")) return "shell";
   if (file.endsWith(".db.test.ts")) return "db";
+  if (file.endsWith(".test.tsx")) return "browser";
   return "node";
 }
 
@@ -37,10 +38,11 @@ const testFiles = trackedTextFiles()
   .filter((rel) => /\.test\.tsx?$/.test(rel));
 
 describe("テストの層", () => {
-  it("node・shell・db の層にテストがある（空振りしていない）", () => {
+  it("node・shell・db・browser の層にテストがある（空振りしていない）", () => {
     expect(testFiles.filter((f) => expected(f) === "node").length).toBeGreaterThan(5);
     expect(testFiles.filter((f) => f.endsWith(".shell.test.ts")).length).toBeGreaterThan(0);
     expect(testFiles.filter((f) => f.endsWith(".db.test.ts")).length).toBeGreaterThan(0);
+    expect(testFiles.filter((f) => f.endsWith(".test.tsx")).length).toBeGreaterThan(0);
   });
 
   it("全部のテストが、拡張子で決まるちょうど1つの層で走る", async () => {
@@ -56,15 +58,8 @@ describe("テストの層", () => {
   });
 
   it("shell の層は VITEST_SHELL のときだけ組む（pnpm test には混ぜない）", async () => {
-    expect((await projects(false)).map((p) => p.test?.name)).toEqual(["node", "db"]);
-    expect((await projects(true)).map((p) => p.test?.name)).toEqual(["node", "db", "shell"]);
-  });
-
-  it("まだ層を作っていない拡張子（実ブラウザ）のテストを置かない", () => {
-    expect(
-      testFiles.filter((f) => f.endsWith(".test.tsx")),
-      "*.test.tsx（実ブラウザ）の層はまだ無い。置くなら先に vitest.config.ts に層を作る（docs/testing.md）",
-    ).toEqual([]);
+    expect((await projects(false)).map((p) => p.test?.name)).toEqual(["node", "db", "browser"]);
+    expect((await projects(true)).map((p) => p.test?.name)).toEqual(["node", "db", "browser", "shell"]);
   });
 
   it("全層 UTC で回る", () => {

@@ -84,3 +84,106 @@ export const BROWSER_LOCALE = [
     "CallExpression[callee.property.name='newContext']:not(:has(Identifier[name='LOCALE_CONTEXT']))",
   ]),
 ];
+
+/**
+ * 画面の共通部品へ寄せる書き方（仕様 ui-parts の UI1・UI2・UI19）。部品そのもの（`UI_OWNERS`）だけが、自分の項目を外して書く。
+ */
+export const FORM_ACTION = each(
+  "フォームは Form（components/Form.tsx）で書く。素の <form action> は失敗で入力が消え、届かない送信でエラー境界へ抜ける",
+  ["JSXOpeningElement[name.name='form'] > JSXAttribute[name.name='action']"],
+);
+
+export const RAW_SUBMIT_BUTTON = each(
+  "送信ボタンは SubmitButton（components/SubmitButton.tsx）。素のボタンは連打で2回送り、読み込み前にも押せてしまう",
+  ["JSXOpeningElement[name.name=/^(button|input)$/] > JSXAttribute[name.name='type'][value.value='submit']"],
+);
+
+export const HAND_MADE_ACTION_ROW = each("操作ボタンの行は ActionRow（components/ActionRow.tsx）で並べる", [
+  "JSXAttribute[name.name='className'][value.value=/(?=.*\\bflex\\b)(?=.*\\bjustify-end\\b)(?=.*\\bgap-)/]",
+]);
+
+export const ROLE_DIALOG = each(
+  "モーダルの共通部品はまだ無い。要るときは <dialog> の showModal() で開く ModalShell を作って寄せる（仕様 ui-parts の UI11）",
+  ["JSXAttribute[name.name='role'][value.value=/^(alert)?dialog$/]", "JSXOpeningElement[name.name='dialog']"],
+);
+
+export const RAW_HEADING = each(
+  "見出しは Heading（components/Heading.tsx）で書く。アイコンが必須で、文字だけの見出しで説明を増やさない",
+  ["JSXOpeningElement[name.name=/^h[1-6]$/]"],
+);
+
+export const ICON_LIBRARY = each(
+  "アイコンは components/icons.ts の意味の名前で指す（<Icon name=…>）。ライブラリを直に読むと、同じ意味に別の絵が付く",
+  ["ImportDeclaration[source.value=/^lucide-react/]"],
+);
+
+/**
+ * 画面の URL の手書き（仕様 new-project の NP17 の読み替え）。vinext では Link の href に型が付かず、
+ * ページを改名してもリンク切れが型で落ちない。組み立てを lib/href.ts の関数に限り、直す場所を1つにする。
+ */
+export const RAW_HREF = each(
+  "画面の URL は lib/href.ts の関数で作る（vinext では href に型が付かず、リンク切れを型で落とせない）",
+  [
+    "JSXAttribute[name.name='href'] > Literal[value=/^\\//]",
+    "JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\//]",
+    "JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral",
+    "CallExpression[callee.name=/^(redirect|permanentRedirect)$/] > Literal",
+    "CallExpression[callee.name=/^(redirect|permanentRedirect)$/] > TemplateLiteral",
+    "CallExpression[callee.property.name=/^(push|replace|prefetch)$/] > Literal[value=/^\\//]",
+  ],
+);
+
+/** 画面のファイル（app/・components/）に掛ける組。 */
+export const UI_PARTS = [
+  FORM_ACTION,
+  RAW_SUBMIT_BUTTON,
+  HAND_MADE_ACTION_ROW,
+  ROLE_DIALOG,
+  RAW_HEADING,
+  ICON_LIBRARY,
+  RAW_HREF,
+];
+
+/** 部品そのものと、外す項目。名指しが当たっていることは restricted-syntax.test.ts が確かめる。 */
+export const UI_OWNERS: ReadonlyMap<string, readonly RestrictedSyntax[]> = new Map([
+  ["components/Form.tsx", FORM_ACTION],
+  ["components/SubmitButton.tsx", RAW_SUBMIT_BUTTON],
+  ["components/ActionRow.tsx", HAND_MADE_ACTION_ROW],
+  ["components/Heading.tsx", RAW_HEADING],
+  ["components/icons.ts", ICON_LIBRARY],
+  ["lib/href.ts", RAW_HREF],
+]);
+
+/**
+ * `confirm()` / `alert()`（仕様 ui-parts の UI3）。裸の呼び出しは `no-restricted-globals`、`window.confirm()` は
+ * `no-restricted-properties` でしか拾えないので両方に置く。確認が要る操作が出たら ConfirmDialog を作って寄せる。
+ */
+const DIALOG_MESSAGE =
+  "ブラウザの確認・警告の窓は使わない。確認が要るなら ConfirmDialog を作って寄せる（仕様 ui-parts の UI10）";
+export const DIALOG_GLOBALS = ["confirm", "alert"].map((name) => ({ name, message: DIALOG_MESSAGE }));
+export const DIALOG_PROPERTIES = ["window", "globalThis", "self"].flatMap((object) =>
+  ["confirm", "alert"].map((property) => ({ object, property, message: DIALOG_MESSAGE })),
+);
+
+/**
+ * 生の SQL 式の型（仕様 db の DB19）。`sql<T>` の型引数は宣言だけで値を変換しない。D1 は時刻を整数で返すので、
+ * `sql<Date>` のまま読むと型は Date・中身は数になる。件数は drizzle の `count()` に寄せる（生の count( は数え方と型がずれる）。
+ */
+export const RAW_SQL_TYPES = [
+  ...each("sql<Date> には .mapWith() を付けて値を変換する（型引数は宣言だけ）", [
+    "TaggedTemplateExpression[tag.name='sql'][typeArguments.params.0.typeName.name='Date']:not(MemberExpression[property.name='mapWith'] > *)",
+  ]),
+  ...each("件数は drizzle-orm の count() で数える", [
+    "TaggedTemplateExpression[tag.name='sql'] TemplateElement[value.raw=/\\bcount\\s*\\(/i]",
+  ]),
+];
+
+/** 画面（app/・components/）から DB 層を読む import（仕様 db の DB5）。名前の付いた関数（lib/<ドメイン>/）を呼ぶ。 */
+export const SCREEN_DB_IMPORTS = {
+  patterns: [
+    {
+      regex: "(^|/)lib/db(/|$)",
+      message: "画面から DB 層を読まない。lib/<ドメイン>/ の名前の付いた関数（例: lib/sheets/organizer-page.ts）を呼ぶ",
+    },
+  ],
+};
