@@ -30,7 +30,7 @@ export function layerOf(rel: string): Layer | null {
   if (top === "components") return "部品";
   if (top === "lib" && second !== undefined) {
     if (parts.length === 2) return "土台";
-    if (second === "testing") return "道具";
+    if (second === "testing" || second === "eslint") return "道具";
     return CROSS_CUTTING.has(second) ? "横断の仕組み" : "ドメイン";
   }
   return null;
