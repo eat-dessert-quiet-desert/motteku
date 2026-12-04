@@ -1,0 +1,45 @@
+---
+name: verify-ui
+description: 画面をブラウザ（Playwright MCP）で開いて確かめる・撮るときの台本。「画面で確認して」「デバッグして」「スクショを見せて」「localhost の URL をください」と言われたとき、PR 前に画面を押すときに使う
+---
+
+**決定はこの台本が持たない。** 押す項目は `.github/pull_request_template.md` の「画面を変えたとき」、道具の癖と理由は `docs/browser.md`。ここは順番と、やってはならないことだけ。
+
+## 0. 道具
+
+`mcp__playwright__*` が無い・ブラウザの窓が出てくるなら、`pnpm mcp:setup --dry-run` の出力を人に見せ、了承を取ってから `pnpm mcp:setup`（`~/.claude/` を書く）。効くのは新しいセッションから。
+
+## 1. 自分の作業場所のサーバーを立てる
+
+- `pnpm dev` を `run_in_background: true` で立てる。ポートは vite が空きを選ぶので、出力の URL を読む。
+- 開くのは出力どおりの `http://localhost:<port>`（`127.0.0.1` に書き換えない）。
+- 掴んだサーバーが自分のものか確かめる: `lsof -nP -iTCP:<port> -sTCP:LISTEN` の PID で `lsof -a -p <PID> -d cwd` が自分の worktree。
+- 本番（`motteku.<…>.workers.dev`）は開かない（フックが止める）。プレビューの URL を見るときはサーバーを立てない。
+
+## 2. スマホの幅にする
+
+1. `browser_resize` で 390×844
+2. `browser_navigate` で開き直す（resize の直後はクリックが届かないことがある）
+3. `browser_evaluate` で `[innerWidth, innerHeight]` が `[390, 844]` か確かめてから押す・撮る
+
+ブラウザが開き直すと既定のサイズへ戻るので、開き直したら1からやり直す。縦の短い画面は 390×600 で同じ手順。
+
+## 3. 押す
+
+- 要素は `browser_find` で探す。スナップショット（`.playwright-mcp/`）を丸ごと `Read` しない（deny 済み）。
+- 崩れは画像でなく `browser_evaluate` の数値で見る（`scrollWidth > clientWidth`・`getBoundingClientRect()`）。
+- 「表示された」で終えない。テンプレートの項目を送るところまで押す。押せなかったものは、PR の「確かめていないこと」に理由を書く。
+- 押しても何も起きないとき、不具合と書く前に `browser_close` → `browser_navigate` で開き直して押し直す。
+- `<select>`・日付の欄・日本語入力は、自動操作では人と同じ経路を踏めない。「再現しない」を否定の根拠にしない。`browser_evaluate` の `element.click()` で押せるかを確かめない（覆われていても押せてしまう）。
+
+## 4. 撮るなら
+
+- `filename` は worktree の `screenshots/<issue番号>/` の絶対パスで渡し、撮ったら `ls` で置き場を確かめる（gitignore 済み）。
+- **画像はコミットしない**（履歴から消せない）。撮った画像を `Read` で見返さない（deny 済み）。
+- issue・PR では画面を文章で説明する（どの画面で何を押すと何がどう変わるか）。
+
+## 5. 片づける（自分の分だけ）
+
+1. `browser_close`。`navigate` が失敗してもブラウザは開いているので閉じる（残すと同じ作業場所の後続が `Browser is already in use` で詰まる。Stop フックも拾う）。
+2. 立てた dev サーバーを止める。URL は文字列で渡せば足り、立てたままにしない。
+3. `pkill` / `killall` は使わない。`Browser is already in use` で詰まったら `pnpm mcp:reap --browsers`。

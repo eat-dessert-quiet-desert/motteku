@@ -71,3 +71,16 @@ export const ANY_JSON = each(
     "CallExpression[callee.object.name='Array'][callee.property.name='isArray']",
   ],
 );
+
+/**
+ * 言語・時刻帯を渡さずに自動操作のブラウザを立てる形（仕様 playwright の PW6）。日付・時刻の欄の書式はブラウザの
+ * UI 言語で決まり、渡し忘れると英語のブラウザで測る・撮ることになる（手元は日本語・CI だけ英語、も起きる）。
+ */
+export const BROWSER_LOCALE = [
+  ...each("ブラウザを立てるときは LOCALE_LAUNCH（scripts/lib/browser-locale.ts）を渡す", [
+    "CallExpression[callee.object.name=/^(chromium|firefox|webkit)$/][callee.property.name=/^launch/]:not(:has(Identifier[name='LOCALE_LAUNCH']))",
+  ]),
+  ...each("コンテキストには LOCALE_CONTEXT（scripts/lib/browser-locale.ts）を広げる", [
+    "CallExpression[callee.property.name='newContext']:not(:has(Identifier[name='LOCALE_CONTEXT']))",
+  ]),
+];

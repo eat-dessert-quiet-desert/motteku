@@ -1,7 +1,13 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "playwright@claude-plugins-official": false
+  },
   "permissions": {
     "allow": [
+      "mcp__playwright__browser_close",
+      "mcp__playwright__browser_find",
+      "mcp__playwright__browser_evaluate",
       "Bash(pnpm install *)",
       "Bash(pnpm test *)",
       "Bash(pnpm test:shell *)",
@@ -30,6 +36,8 @@
       "Read(./.env.production)",
       "Read(./.dev.vars)",
       "Read(./.dev.vars.production)",
+      "Read(/screenshots/**)",
+      "Read(/**/.playwright-mcp/**)",
       "Bash(gh pr merge *)",
       "Bash(gh api repos/:owner/:repo/pulls/*/merge *)",
       "Bash(gh issue comment * --delete-last*)",
@@ -72,8 +80,13 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Grep|Glob",
+        "matcher": "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Grep|Glob|mcp__playwright__.*",
         "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" pre-tool-use.ts" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" stop.ts" }]
       }
     ]
   }
