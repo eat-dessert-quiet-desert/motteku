@@ -11,7 +11,8 @@
       "Bash(pnpm typecheck *)",
       "Bash(pnpm build *)",
       "Bash(pnpm gate *)",
-      "Bash(git worktree add *)",
+      "Bash(pnpm wt:new *)",
+      "Bash(pnpm wt:setup *)",
       "Bash(git worktree list *)",
       "Bash(gh issue create *)",
       "Bash(gh issue edit *)",
@@ -47,6 +48,28 @@
     ]
   },
   "hooks": {
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${SHELL:-/bin/sh}\" -c 'exec \"$CLAUDE_PROJECT_DIR/scripts/worktree/create.sh\"'",
+            "timeout": 600
+          }
+        ]
+      }
+    ],
+    "WorktreeRemove": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${SHELL:-/bin/sh}\" -c 'exec \"$CLAUDE_PROJECT_DIR/scripts/worktree/remove.sh\"'",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Grep|Glob",

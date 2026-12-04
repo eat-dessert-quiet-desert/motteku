@@ -13,7 +13,8 @@ developer_instructions = '''
 - 「Claude」「エージェント」とあるのは Codex 自身のこと。「エージェントからは〜できない」は Codex にも当てはまる。
 - skill（「skill `start`」など）は `.agents/skills` に Codex の skill として載っている。名前が出たら、その SKILL.md を開いて従う。
 - Claude Code の道具の読み替え:
-  - `EnterWorktree` → skill `start` の手順どおり `git worktree add` で `.claude/worktrees/<名前>` に作り、以降はそこを作業ディレクトリにする。Codex アプリの worktree 機能では作らない。
+  - `EnterWorktree` に `name` を渡す → `pnpm wt:new <name>` で作り、最後に出たパス（`.claude/worktrees/<名前>`）を以降の作業ディレクトリにする。`git worktree add` や Codex アプリの worktree 機能では作らない（秘密のファイル・依存・git のフックの用意が走らない）。
+  - `ExitWorktree` で消す → `pnpm wt:rm <名前>`。
   - `Agent` / `Explore`（サブエージェント）→ Codex のサブエージェント。使えなければ自分で調べる。skill `delegate` の「Codex へ出す」は、Codex 自身が読んでいるときは入れ子にせず Codex のサブエージェントを使う。
   - `run_in_background` → 終わらないコマンド（dev サーバーなど）は裏で立てて、終わったら自分の分だけ止める。
 - `.claude/settings.json` の deny / ask と hook は Codex にも効かせてある。止められたら回避策を探さず、理由に従う（必要なら人に頼む）。

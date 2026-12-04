@@ -29,7 +29,7 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 ## 進め方
 
 - 作業は GitHub の issue から始める（skill `start`）。TODO・残課題はコードや docs に書かず issue にする。
-- 作業は `.claude/worktrees/<番号>-<名前>` の worktree で行う。本体のクローンは `main` のまま置く。
+- 作業は `.claude/worktrees/` の worktree で行う。作るのは `EnterWorktree`（skill `start`）、消すのは `pnpm wt:rm`。本体のクローンは `main` のまま置く。
 - 1回の作業（1スレッド）で扱う issue は1つ。作業中に見つけた不具合は、聞かずにその PR で直す。
 - 指示の置き場を足す・直すときは skill `claude-config`。理由と手順は `docs/README.md` の索引から引く。
 

@@ -32,14 +32,11 @@ gh pr list --search "<語>" --state all --limit 20
 
 本体のクローンではブランチを切り替えない（フックが止める）。タスクごとに `.claude/worktrees/` の下へ作る。
 
-- 名前は `<番号>-<英小文字の短い名前>`、ブランチは `<種類>/<番号>-<短い名前>`。種類は `feat`・`fix`・`chore`・`docs`・`refactor`・`test` から、コミットの中身と矛盾しないものを選ぶ。
-- `git worktree list` で、同じ番号の worktree が既にあれば作らずに止まり、人に聞く（引き継ぎか取り違えかは自分で決めない）。
-
-```bash
-git fetch origin
-git worktree add .claude/worktrees/<番号>-<名前> -b <種類>/<番号>-<名前> --no-track origin/main
-cd .claude/worktrees/<番号>-<名前> && pnpm install --frozen-lockfile
-```
+- `EnterWorktree` に **`name`** を渡して作って入る。形は `<種類>-<番号>-<英小文字の短い名前>`（例 `fix-12-empty-list`）。種類は `feat`・`fix`・`chore`・`docs`・`refactor`・`test` から、コミットの中身と矛盾しないものを選ぶ。
+- フックが `pnpm wt:new` と同じ `scripts/worktree/create.sh` を流し、ブランチ `<種類>/<番号>-<名前>` を `origin/main` から切って、依存・秘密のファイル・git のフックまで揃える。
+- `git worktree add` で作らない（用意が走らない）。`pnpm wt:new` で先に作ってから `path` で入ることもしない（入るたびに確認が出る）。
+- 同じ番号の worktree が既にあると作らずに止まる。そのときは人に聞く（引き継ぎか取り違えかは自分で決めない）。
+- 「作ったが用意が途中で止まった」と出たら、原因を直して同じ `name` でもう一度入る。
 
 以降のコマンドは、すべてこの worktree の中で流す。
 
