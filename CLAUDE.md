@@ -20,6 +20,12 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 - 例外は誤操作防止・アクセシビリティ・セキュリティ・法的な説明だけで、これは省かない。
 - 新しい画面・機能の追加・既存の改修のすべてで守る。
 
+## 置き場と寄せ先
+
+- 層とディレクトリの割り方はテスト（`tests/layers.test.ts`・`tests/module-layout.test.ts`）が落とす。理由と未作成の寄せ先は `docs/architecture.md`。
+- 同じ判断は1箇所で決める: 入口と幹事・参加者の判定は `lib/access/`、DB と区分値は `lib/db/`、暦日は `lib/time.ts`、画面をまたぐ文言は `lib/copy/`、環境は `cloudflare.config.ts`。
+- Next.js の API は学習データでなく `node_modules/vinext/README.md` の対応表で確かめる。
+
 ## 進め方
 
 - 作業は GitHub の issue から始める（skill `start`）。TODO・残課題はコードや docs に書かず issue にする。
