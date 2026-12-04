@@ -14,7 +14,10 @@ import path from "node:path";
 /** 置き場の親（頂点からの相対）。中はプロセスの pid ごと。 */
 export const BROWSER_CACHE_PARENT = "node_modules/.vite/browser";
 
-/** pid のプロセスが居るか。EPERM は「居るが他人のもの」なので居る側に倒す。 */
+/**
+ * pid のプロセスが居るか。EPERM は「居るが他人のもの」なので居る側に倒す（消す側の判定なので、迷ったら消さない）。
+ * scripts/lib/mcp-browser.ts の `isRunning` は逆に EPERM とゾンビを「居ない」に倒す（残っているブラウザを数える側）ので使わない。
+ */
 export function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);

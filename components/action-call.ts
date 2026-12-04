@@ -12,14 +12,14 @@
  * フォームの送信は `Form` が内側で通すので、呼び出し側で書くのは Server Action を直に呼ぶときだけ。
  */
 import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
-import type { FailureState } from "../lib/access/action-state.ts";
+import { failure, type FailureState } from "../lib/access/action-state.ts";
 import { RELOAD_REQUIRED, SUBMIT_FAILED } from "../lib/copy/errors.ts";
 
 export async function callAction<T extends { ok: boolean }>(run: () => Promise<T>): Promise<T | FailureState> {
   try {
     return await run();
   } catch (e) {
-    return { ok: false, message: submitFailureMessage(e) };
+    return failure(submitFailureMessage(e));
   }
 }
 

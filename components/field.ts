@@ -19,3 +19,8 @@ export type ButtonVariant = keyof typeof BUTTON;
 export function buttonClass(variant: ButtonVariant): string {
   return `inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-base font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[variant]}`;
 }
+
+/** アイコンだけのボタン（40px 角）。色は呼び出し側が足す。何のボタンかは `aria-label` で渡す。 */
+export function iconButtonClass(): string {
+  return "grid size-10 shrink-0 place-items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
+}

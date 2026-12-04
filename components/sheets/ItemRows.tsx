@@ -5,7 +5,7 @@
 "use client";
 import { useState } from "react";
 import { MAX_ITEMS, REQUIRED_MAX, REQUIRED_MIN, SHEET_FIELDS } from "../../lib/sheets/input.ts";
-import { fieldClass } from "../field.ts";
+import { fieldClass, iconButtonClass } from "../field.ts";
 import { Icon } from "../Icon.tsx";
 import { TEXT_LIMITS } from "../../lib/forms.ts";
 
@@ -74,8 +74,7 @@ export function ItemRows() {
 }
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
-  const step =
-    "grid size-10 place-items-center rounded-lg text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-30";
+  const step = `${iconButtonClass()} text-ink hover:bg-canvas disabled:opacity-30`;
   return (
     <div
       role="group"

@@ -5,7 +5,7 @@
 "use client";
 import { useState } from "react";
 import { absoluteUrl } from "../../lib/href.ts";
-import { buttonClass } from "../field.ts";
+import { buttonClass, iconButtonClass } from "../field.ts";
 import { Icon } from "../Icon.tsx";
 import type { IconName } from "../icons.ts";
 import { useOnClient } from "../press-gate.ts";
@@ -59,7 +59,7 @@ export function LinkBox({
           onClick={() => void copy()}
           disabled={url === ""}
           aria-label={`${label}を写す`}
-          className={`grid size-10 shrink-0 place-items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${copied ? "text-ok" : "text-ink hover:bg-canvas"}`}
+          className={`${iconButtonClass()} ${copied ? "text-ok" : "text-ink hover:bg-canvas"}`}
         >
           <Icon name={copied ? "done" : "copy"} />
         </button>
