@@ -6,9 +6,6 @@
  * ここ以外で `/` で始まる文字列を `href` / `redirect()` に渡すと lint が落とす（lib/eslint/restricted-syntax.ts の RAW_HREF）。
  */
 
-/** 表を作るページ。 */
-export const HOME_PATH = "/";
-
 /** 幹事のページ（app/o/[token]）。値は人に渡さない鍵。 */
 export function organizerPath(token: string): string {
   return `/o/${encodeURIComponent(token)}`;

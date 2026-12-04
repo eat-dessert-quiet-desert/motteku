@@ -3,13 +3,13 @@
  * 写せたことはアイコンの切り替えで見せる（文字で知らせない）。URL はいま開いているページの origin で組む。
  */
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { absoluteUrl } from "../../lib/href.ts";
 import { buttonClass } from "../field.ts";
 import { Icon } from "../Icon.tsx";
 import type { IconName } from "../icons.ts";
+import { useOnClient } from "../press-gate.ts";
 
-const NO_SUBSCRIBE = () => () => {};
 const COPIED_MS = 2000;
 
 export function LinkBox({
@@ -25,12 +25,8 @@ export function LinkBox({
   /** 端末の共有を主の操作にするか（配るリンク）。 */
   share?: { title: string; button: string };
 }) {
-  const origin = useSyncExternalStore(
-    NO_SUBSCRIBE,
-    () => location.origin,
-    () => "",
-  );
-  const url = origin === "" ? "" : absoluteUrl(origin, path);
+  // サーバー描画では origin が分からないので空にし、ブラウザ側の描画で組む。
+  const url = useOnClient() ? absoluteUrl(location.origin, path) : "";
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {

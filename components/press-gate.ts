@@ -11,11 +11,15 @@ import { useSyncExternalStore } from "react";
 
 const NO_SUBSCRIBE = () => () => {};
 
-export function usePressGate(): { blocked: boolean } {
-  const onClient = useSyncExternalStore(
+/** サーバー描画では false、ブラウザ側の描画では true。値は変わらないので再描画は起きない。 */
+export function useOnClient(): boolean {
+  return useSyncExternalStore(
     NO_SUBSCRIBE,
     () => true,
     () => false,
   );
-  return { blocked: !onClient };
+}
+
+export function usePressGate(): { blocked: boolean } {
+  return { blocked: !useOnClient() };
 }
