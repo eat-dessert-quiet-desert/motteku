@@ -97,6 +97,10 @@ const MUST_ALLOW: readonly Case[] = [
   { input: "cat <<'EOF' > scratch/body.md\ngh pr merge 1\ngit stash\nEOF" },
   { input: 'gh pr create --body "Read(.env) を塞ぐ"' },
   { input: 'grep -n "pkill" docs/agents.md' },
+  // 設計メモ（重い判断の差分が無い・git が読めない場所では黙る。止める側の行列は design-memo.shell.test.ts）
+  { input: 'gh pr create --title "x" --body "依存を足す CREATE TABLE lib/db"' },
+  { input: "gh pr create --title x --body-file scratch/body.md" },
+  { input: 'grep -rn "gh pr create" .claude/skills' },
   // ふつうの git
   { input: "git merge origin/main" },
   { input: "git push -u origin HEAD" },

@@ -23,6 +23,8 @@ export interface SimpleCommand {
   readonly quoted: readonly boolean[];
   /** `>`・`<` などのリダイレクトの先（ファイル名）。 */
   readonly redirectTargets: readonly string[];
+  /** 標準入力に流し込む本文（ヒアドキュメント・ヒアストリング）。`gh pr create --body-file -` の本文を読むため。 */
+  readonly stdinBodies: readonly string[];
 }
 
 const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
@@ -47,7 +49,7 @@ function collect(source: string, depth: number, out: SimpleCommand[]): boolean {
       const command = toSimple(node);
       if (command) {
         out.push(command);
-        for (const inner of shellBodies(command, node)) ok = collect(inner, depth + 1, out) && ok;
+        for (const inner of shellBodies(command)) ok = collect(inner, depth + 1, out) && ok;
       }
     }
     forEachChild(node, walk);
@@ -61,14 +63,21 @@ function toSimple(node: Command): SimpleCommand | undefined {
   if (node.name) words.push(node.name);
   for (const arg of node.args) if (arg.type === "Word") words.push(arg);
   const redirectTargets: string[] = [];
-  for (const r of node.redirects) if (r.type === "Redirect" && r.target) redirectTargets.push(r.target.value);
+  const stdinBodies: string[] = [];
+  for (const r of node.redirects) {
+    if (r.type === "Redirect" && r.target) redirectTargets.push(r.target.value);
+    if (r.type === "HereDoc") stdinBodies.push(r.body.text);
+    if (r.type === "HereString" && r.target) stdinBodies.push(r.target.value);
+  }
   const start = unwrapStart(words.map((w) => w.value));
-  if (start >= words.length) return redirectTargets.length > 0 ? { argv: [], quoted: [], redirectTargets } : undefined;
+  if (start >= words.length)
+    return redirectTargets.length > 0 ? { argv: [], quoted: [], redirectTargets, stdinBodies } : undefined;
   const rest = words.slice(start);
   return {
     argv: rest.map((w) => w.value),
     quoted: rest.map((w) => /^(["']|\$')/.test(w.text)),
     redirectTargets,
+    stdinBodies,
   };
 }
 
@@ -94,7 +103,7 @@ function unwrapStart(values: readonly string[]): number {
 }
 
 /** シェルへ流し込まれて実行される本文。 */
-function shellBodies(command: SimpleCommand, node: Command): string[] {
+function shellBodies(command: SimpleCommand): string[] {
   const [verb, ...args] = command.argv;
   if (verb === undefined) return [];
   const name = verb.split("/").pop() ?? verb;
@@ -104,10 +113,7 @@ function shellBodies(command: SimpleCommand, node: Command): string[] {
   const c = args.indexOf("-c");
   const script = c >= 0 ? args[c + 1] : undefined;
   if (script !== undefined) bodies.push(script);
-  for (const r of node.redirects) {
-    if (r.type === "HereDoc") bodies.push(r.body.text);
-    if (r.type === "HereString" && r.target) bodies.push(r.target.value);
-  }
+  bodies.push(...command.stdinBodies);
   return bodies;
 }
 
