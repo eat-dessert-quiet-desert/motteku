@@ -19,7 +19,19 @@ git diff --stat origin/main...HEAD
 
 関係の無い差分（別の issue の変更・スクショ・一時生成物）が混ざっていたら止まる。スクショ（画像）はコミットしない。
 
-## 3. ゲートを回してから push する
+## 3. 足した処理を点検する
+
+差分で新しく足したトップレベルの関数・コンポーネント・フックを書き出す。
+
+```bash
+git diff origin/main...HEAD -U0 -- '*.ts' '*.tsx' | grep -E '^\+(export )?(async )?(function|const|class) '
+```
+
+それぞれ、既存に似たものが無いか（名前だけでなく中身の形と中で呼ぶ API で grep）・台帳（`docs/selection.md`）・標準機能・既存の依存で済まないか・差分の中で2回書いていないか・設計メモからずれていないかを確かめる。
+`lib/` 直下か `components/` 直下にドメインを読まない新しい関数が出たときだけ、比べる先と観点を渡して別の文脈に見させる（skill `delegate`。自分の結論は渡さない）。観点と費用は `docs/design-memo.md`。
+調べて結論を出した分野は、台帳に1行足す。
+
+## 4. ゲートを回してから push する
 
 最新の `main` と食い違っていれば、先に `git rebase origin/main` する。未コミットの変更を残さない。
 
@@ -33,7 +45,7 @@ git ls-remote origin "refs/heads/$(git branch --show-current)"   # HEAD と同�
 ゲートが落ちたら、出たログを読んで直し、コミットしてから回し直す。push のフックで落ちて「もう一度 push すれば記録ですぐ通る」と出たら、そのまま push し直す。
 `ls-remote` の SHA が `git rev-parse HEAD` と違えば、push が届いていない。push し直す。
 
-## 4. PR を作る
+## 5. PR を作る
 
 ```bash
 gh pr create --base main --title "<日本語の要約>" --body-file <一時ファイル>
@@ -42,13 +54,15 @@ gh pr create --base main --title "<日本語の要約>" --body-file <一時フ�
 本文は `.github/pull_request_template.md` の節をそのまま使う。
 
 - 「何を直したか」: 変更の概要と `Closes #<番号>`。ついでに直したものがあれば1行
+- 「設計メモ」: issue の設計メモのコメントの URL（`#issuecomment-` を含む）。書かない変更なら「対象外」。重い判断を含むのにリンクが無いと、フックが `gh pr create` を止める
+- 「新しく足した処理」: 3の結果を1行（「なし」も書く）
 - 「確かめたこと」: 回したコマンドと、押した操作
 - 「確かめていないこと」: 空欄にしない（無ければ「なし」）
 - 「画面を変えたとき」: 画面を触っていなければ節ごと消す。触っていれば今その場で押してからチェックする
 
 一時ファイルは `scratch/` に置く。
 
-## 5. CI を待つ
+## 6. CI を待つ
 
 ```bash
 gh pr checks <PR 番号> --watch
@@ -56,7 +70,7 @@ gh pr checks <PR 番号> --watch
 
 `quality-gate` が落ちたら、ログ（`gh run view <run id> --log-failed`）を読んで直し、push し直す。
 
-## 6. issue にコメントする
+## 7. issue にコメントする
 
 ```bash
 gh issue comment <番号> --body-file <一時ファイル>
@@ -64,7 +78,7 @@ gh issue comment <番号> --body-file <一時ファイル>
 
 書くのは変更の概要・PR のリンク・ついでに直したもの。
 
-## 7. ここで止まる
+## 8. ここで止まる
 
 マージはしない（フックと settings の deny で塞いである）。
 「**ここで止まります。<PR の URL> のレビューとマージ（Squash and merge）をお願いします。**」と書いて終える。
