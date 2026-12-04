@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CHILD_TIMEOUT_MS, childEnv } from "../../lib/testing/child-env.ts";
-import { workspaceHash } from "../../scripts/lib/mcp-browser.ts";
+import { isRunning, workspaceHash } from "../../scripts/lib/mcp-browser.ts";
 import { ROOT } from "./helpers.ts";
 
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-browser-")));
@@ -44,15 +44,6 @@ function stranger(): number {
   if (p.pid === undefined) throw new Error("プロセスが立たなかった");
   return p.pid;
 }
-
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 function stopHook(input: unknown, env: Record<string, string>): string {
   const r = spawnSync(join(ROOT, ".claude", "hooks", "run.sh"), ["stop.ts"], {
@@ -114,21 +105,21 @@ describe("掃除口（pnpm mcp:reap --browsers）", () => {
     expect(out).toContain(`対象 ${target}（`);
     expect(out).toContain(`mcp-chromium-headless-shell-${HASH}`);
     expect(out).not.toContain(String(other));
-    expect(alive(target)).toBe(true);
+    expect(isRunning(target)).toBe(true);
   });
 
   it("自分のセッションのものは落とさず browser_close へ案内し、開いたばかりのものは残す", async () => {
     const target = await fakeBrowser(HASH);
     expect(reap(["--browsers", "--minutes", "0"], process.pid)).toContain(`${target} はこのセッション自身のブラウザ`);
     expect(reap(["--browsers", "--minutes", "30"], stranger())).toContain(`${target} は 0 分前に開いたばかり`);
-    expect(alive(target)).toBe(true);
+    expect(isRunning(target)).toBe(true);
   });
 
   it("対象を TERM で閉じる", async () => {
     const target = await fakeBrowser(HASH);
     expect(reap(["--browsers", "--minutes", "0"], stranger())).toMatch(/件のブラウザを閉じた/);
     await new Promise((r) => setTimeout(r, 100));
-    expect(alive(target)).toBe(false);
+    expect(isRunning(target)).toBe(false);
   });
 
   it("知らないオプションは何もせずに終了コード 2", () => {
