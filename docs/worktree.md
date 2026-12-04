@@ -35,7 +35,7 @@
 
 揃えないもの:
 
-- **手元の D1。** Cloudflare の Vite プラグインが、作業場所の中の `.cloudflare/state/` に SQLite で置く（プラグインの既定値）。worktree ごとに最初から分かれ、worktree を消せば一緒に消える。`vite.config.ts` の `persistState` で置き場を外へ向けない（向けると全 worktree が同じ D1 を壊し合う）
+- **手元の D1。** Cloudflare の Vite プラグインが、作業場所の中の `.cloudflare/state/` に SQLite で置く（プラグインの既定値）。worktree ごとに最初から分かれ、worktree を消せば一緒に消える。`vite.config.ts` の `persistState` で置き場を外へ向けない（向けると全 worktree が同じ D1 を壊し合う）。worktree を作るときに `pnpm db:migrate:local` でマイグレーションを全部当て、未適用が残れば用意を失敗で終える（`docs/db.md`）
 - **dev サーバーのポート。** `vite dev` は使われているポートを避けて次の空きを自分で選ぶ。決まったポートを前提にする連携（OAuth のコールバックなど）が無いので割り当てない。前提にする連携ができたら、worktree ごとの割り当てに戻す
 
 ## 片づけ

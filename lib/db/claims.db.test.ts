@@ -1,0 +1,142 @@
+import { eq, sum } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startTestDb, type TestDb } from "../testing/d1.ts";
+import { setClaim, setRequired } from "./claims.ts";
+import { isUniqueViolation } from "./errors.ts";
+import { claims, items, participants, sheets } from "./schema.ts";
+
+let t: TestDb;
+beforeAll(async () => {
+  t = await startTestDb();
+});
+afterAll(async () => {
+  await t.dispose();
+});
+
+/** 表を1つ作り、必要数 `required` の品目1つと、参加者 `people` 人を足す。テストごとに別の表を使う。 */
+async function seed(required: number, people: number) {
+  const [sheet] = await t.db
+    .insert(sheets)
+    .values({ title: "BBQ", organizerTokenHash: crypto.randomUUID(), participantToken: crypto.randomUUID() })
+    .returning();
+  if (sheet === undefined) throw new Error("表が作れない");
+  const [item] = await t.db.insert(items).values({ sheetId: sheet.id, name: "炭", required, position: 0 }).returning();
+  if (item === undefined) throw new Error("品目が作れない");
+  const rows = Array.from({ length: people }, (_, i) => ({
+    sheetId: sheet.id,
+    displayName: `参加者${i}`,
+    keyHash: crypto.randomUUID(),
+  }));
+  const ps = rows.length === 0 ? [] : await t.db.insert(participants).values(rows).returning();
+  return { sheet, item, ps };
+}
+
+async function claimedTotal(itemId: string): Promise<number> {
+  const [row] = await t.db
+    .select({ total: sum(claims.quantity).mapWith(Number) })
+    .from(claims)
+    .where(eq(claims.itemId, itemId));
+  return row?.total ?? 0;
+}
+
+describe("引き受け（setClaim）", () => {
+  it("残りの範囲なら書き、超えるなら書かない", async () => {
+    const { item, ps } = await seed(3, 2);
+    const [a, b] = ps;
+    if (a === undefined || b === undefined) throw new Error("参加者が足りない");
+    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 2 })).toBe(true);
+    expect(await setClaim(t.db, { itemId: item.id, participantId: b.id, quantity: 2 })).toBe(false);
+    expect(await setClaim(t.db, { itemId: item.id, participantId: b.id, quantity: 1 })).toBe(true);
+    expect(await claimedTotal(item.id)).toBe(3);
+  });
+
+  it("自分の数を置き換えるときは、自分の前の数を残りに数えない", async () => {
+    const { item, ps } = await seed(3, 1);
+    const [a] = ps;
+    if (a === undefined) throw new Error("参加者が足りない");
+    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 2 })).toBe(true);
+    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 3 })).toBe(true);
+    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 4 })).toBe(false);
+    const rows = await t.db.select().from(claims).where(eq(claims.itemId, item.id));
+    expect(rows.map((r) => r.quantity)).toEqual([3]);
+  });
+
+  it("別の表の参加者は引き受けられない", async () => {
+    const { item } = await seed(3, 0);
+    const { ps } = await seed(3, 1);
+    const [other] = ps;
+    if (other === undefined) throw new Error("参加者が足りない");
+    expect(await setClaim(t.db, { itemId: item.id, participantId: other.id, quantity: 1 })).toBe(false);
+    expect(await claimedTotal(item.id)).toBe(0);
+  });
+
+  it("同時に引き受けても必要数を超えない", async () => {
+    const { item, ps } = await seed(3, 8);
+    const results = await Promise.all(
+      ps.map((p) => setClaim(t.db, { itemId: item.id, participantId: p.id, quantity: 1 })),
+    );
+    expect(results.filter(Boolean)).toHaveLength(3);
+    expect(await claimedTotal(item.id)).toBe(3);
+  });
+
+  it("0 以下・整数でない数は DB に問い合わせる前に弾く", async () => {
+    await expect(setClaim(t.db, { itemId: "x", participantId: "y", quantity: 0 })).rejects.toThrow(RangeError);
+    await expect(setClaim(t.db, { itemId: "x", participantId: "y", quantity: 1.5 })).rejects.toThrow(RangeError);
+  });
+});
+
+describe("必要数の変更（setRequired）", () => {
+  it("引き受けた合計を下回る数には変えない", async () => {
+    const { item, ps } = await seed(5, 1);
+    const [a] = ps;
+    if (a === undefined) throw new Error("参加者が足りない");
+    await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 3 });
+    expect(await setRequired(t.db, { itemId: item.id, required: 2 })).toBe(false);
+    expect(await setRequired(t.db, { itemId: item.id, required: 3 })).toBe(true);
+    const [row] = await t.db.select().from(items).where(eq(items.id, item.id));
+    expect(row?.required).toBe(3);
+  });
+});
+
+describe("DB 制約", () => {
+  it("必要数・引き受けの数が 0 以下の行は CHECK で落ちる", async () => {
+    const { sheet, item, ps } = await seed(3, 1);
+    const [a] = ps;
+    if (a === undefined) throw new Error("参加者が足りない");
+    await expect(
+      t.db.insert(items).values({ sheetId: sheet.id, name: "皿", required: 0, position: 1 }),
+    ).rejects.toThrow();
+    await expect(t.db.insert(claims).values({ itemId: item.id, participantId: a.id, quantity: 0 })).rejects.toThrow();
+  });
+
+  it("同じ表で同じ表示名を足すと、drizzle が包んだ例外を isUniqueViolation が拾う", async () => {
+    const { sheet } = await seed(3, 1);
+    const err = await t.db
+      .insert(participants)
+      .values({ sheetId: sheet.id, displayName: "参加者0", keyHash: crypto.randomUUID() })
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    expect(err).toBeInstanceOf(Error);
+    expect(isUniqueViolation(err)).toBe(true);
+  });
+
+  it("表を消すと品目・参加者・引き受けも消える", async () => {
+    const { sheet, item, ps } = await seed(3, 1);
+    const [a] = ps;
+    if (a === undefined) throw new Error("参加者が足りない");
+    await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 1 });
+    await t.db.delete(sheets).where(eq(sheets.id, sheet.id));
+    expect(await t.db.select().from(items).where(eq(items.sheetId, sheet.id))).toEqual([]);
+    expect(await t.db.select().from(participants).where(eq(participants.sheetId, sheet.id))).toEqual([]);
+    expect(await claimedTotal(item.id)).toBe(0);
+  });
+
+  it("時刻は Date で読める", async () => {
+    const before = Date.now();
+    const { sheet } = await seed(1, 0);
+    expect(sheet.createdAt).toBeInstanceOf(Date);
+    expect(sheet.createdAt.getTime()).toBeGreaterThanOrEqual(before);
+  });
+});

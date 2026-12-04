@@ -5,8 +5,8 @@
 #   1. `pnpm install --frozen-lockfile`（重い工程の列に並ぶ。husky の prepare が .husky/_ を作る）
 #   2. 本体の手元の秘密のファイル（.dev.vars など）を写す（secrets-init.sh）
 #   3. git がこの worktree で push 前のフックを見つけられるかを確かめる
-#
-# 手元の D1 は、dev サーバーが作業場所の中（.cloudflare/state/）に自分で作るので、ここでは何もしない。
+#   4. 手元の D1（作業場所の中の .cloudflare/state/）へマイグレーションを全部当て、未適用が残れば失敗で終える
+#      （`pnpm db:migrate:local`。マイグレーションをまだ持たない古いブランチでは飛ばす）
 #
 # create.sh から呼ぶ。フックを通らずに作った worktree（手で git worktree add した）でも、これを1回流せば同じ状態になる。
 # **stdout には何も出さない**（WorktreeCreate フックは stdout を worktree のパスとして読む）。経過はすべて stderr へ。
@@ -38,6 +38,11 @@ hooks=$(git -C "$DIR" rev-parse --path-format=absolute --git-path hooks)
 if [ ! -x "$hooks/pre-push" ]; then
   say "push 前のフックが ${hooks}/pre-push に無い（husky の prepare が走っていない）。中で \`pnpm install\` をやり直す"
   exit 1
+fi
+
+if [ -d "$DIR/migrations" ]; then
+  say "手元の D1 へマイグレーションを当てる"
+  (cd "$DIR" && pnpm -s db:migrate:local) >&2
 fi
 
 say "できた: ${DIR}（dev サーバーは中で \`pnpm dev\`。ポートは vite が空いているものを選ぶ）"

@@ -25,6 +25,7 @@ const EXTENSIONS = {
   md: /\.md$/,
   sh: /\.sh$/,
   yml: /\.ya?ml$/,
+  sql: /\.sql$/,
 } as const;
 
 export interface ScanOptions {

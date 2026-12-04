@@ -4,7 +4,7 @@
  *   `*.test.ts`        … node（ロジックと走査テスト）。`pnpm test`
  *   `*.shell.test.ts`  … 開発用の道具（フック・ゲートのスクリプト）をシェルごと起こすもの。`pnpm test:shell`（VITEST_SHELL=1 のときだけ組む）
  *   `*.test.tsx`       … 実ブラウザ（最初の画面と一緒に入れる。それまで置くと tests/test-layers.test.ts が落とす）
- *   `*.db.test.ts`     … 実 DB（D1 に合わせて仕様 db の段で入れる）
+ *   `*.db.test.ts`     … 実 DB（Miniflare の D1。lib/testing/d1.ts）。`pnpm test` に入る。`pnpm test:db` で層だけ回す
  *
  * vite.config.ts（Cloudflare のプラグイン入り）は読ませない。
  */
@@ -36,6 +36,8 @@ export default defineConfig({
           exclude: [...EXCLUDE, "**/*.shell.test.ts", "**/*.db.test.ts"],
         },
       },
+      // workerd を起こすので node の層より遅い。外部のサービスは要らないので、shell と違って毎回回す。
+      { extends: true, test: { name: "db", include: ["**/*.db.test.ts"], exclude: EXCLUDE } },
       ...(SHELL ? [{ extends: true, test: { name: "shell", include: ["**/*.shell.test.ts"], exclude: EXCLUDE } }] : []),
     ],
   },

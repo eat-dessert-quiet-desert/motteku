@@ -8,5 +8,6 @@
 - [design-memo.md](design-memo.md): 設計メモを書くか迷うとき、書くとき、PR 前の点検をするとき、重い判断の線（フック）を変えるとき
 - [selection.md](selection.md): 汎用の処理を自作する・ライブラリを足す前に引くとき、調べた結論を足すとき
 - [architecture.md](architecture.md): ファイルの置き場や層を足す・変えるとき、寄せ先を作るとき、入れないと決めた機能や vinext の未対応を確かめるとき
+- [db.md](db.md): スキーマを変えるとき、DB へ書く処理を足すとき、手元の D1 を作り直すとき
 - [testing.md](testing.md): テストを書くとき、テストの層や品質ゲートの工程・型と lint で落とす書き方を足す・変えるとき
 - [worktree.md](worktree.md): worktree を作る・消す・片づかないとき、重い工程の順番待ちや push 前のゲートの記録を確かめる・直すとき
