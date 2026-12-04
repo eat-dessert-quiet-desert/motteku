@@ -11,6 +11,9 @@ import { commandsOf } from "../../.claude/hooks/lib/shell.ts";
 import { ROOT, settings } from "./helpers.ts";
 
 // 本体のクローン（.git がディレクトリ）と、その中の worktree（.git がファイル）を模した場所。
+// 人が起動時に本番を通したセッションで回しても、判定そのものを見る。
+delete process.env["CLAUDE_ALLOW_PROD_BROWSER"];
+
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-hooks-")));
 const MAIN = join(BASE, "main");
 const TREE = join(MAIN, ".claude", "worktrees", "1-x");
@@ -87,6 +90,17 @@ const MUST_DENY: readonly Case[] = [
   { input: "killall workerd" },
   { input: `pkill -f ${TREE}/node_modules/.bin/vite`, where: "main" },
   { input: `pkill -f ${TREE}/claude` },
+  // 本番の画面（Playwright。道具の名前でなく引数で見る）
+  { tool: "mcp__playwright__browser_navigate", input: { url: "https://motteku.example.workers.dev/l/abc" } },
+  { tool: "mcp__playwright__browser_navigate", input: { url: "motteku.example.workers.dev" } },
+  {
+    tool: "mcp__playwright__browser_evaluate",
+    input: { function: "() => { location.href = 'https://motteku.example.workers.dev/' }" },
+  },
+  {
+    tool: "mcp__playwright__browser_network_request",
+    input: { request: { url: "https://MOTTEKU.example.workers.dev/api" } },
+  },
 ];
 
 const MUST_ALLOW: readonly Case[] = [
@@ -130,6 +144,12 @@ const MUST_ALLOW: readonly Case[] = [
   { input: `pkill -f ${TREE}/node_modules/.bin/vite` },
   // 解析できない入力は素通り
   { input: 'echo "unterminated' },
+  { tool: "mcp__playwright__browser_navigate", input: { url: "http://localhost:5173/" } },
+  { tool: "mcp__playwright__browser_navigate", input: { url: "https://pr-12-motteku.example.workers.dev/" } },
+  { tool: "mcp__playwright__browser_click", input: { element: "送る", ref: "e12" } },
+  { tool: "mcp__playwright__browser_close", input: {} },
+  { tool: "WebFetch", input: { url: "https://motteku.example.workers.dev/" } },
+  { input: "grep -rn motteku.example.workers.dev docs" },
 ];
 
 describe("止めるもの（MUST_DENY）", () => {

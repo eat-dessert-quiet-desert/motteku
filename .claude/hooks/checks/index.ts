@@ -5,6 +5,7 @@
 import { designMemoCheck } from "./design-memo.ts";
 import { localCleanupCheck } from "./local-cleanup.ts";
 import { mergeCheck } from "./merge.ts";
+import { prodBrowserCheck } from "./prod-browser.ts";
 import { secretFilesCheck } from "./secret-files.ts";
 import { sharedGitCheck } from "./shared-git.ts";
 import type { Check } from "../lib/types.ts";
@@ -15,4 +16,5 @@ export const CHECKS: readonly Check[] = [
   sharedGitCheck,
   localCleanupCheck,
   designMemoCheck,
+  prodBrowserCheck,
 ];

@@ -5,7 +5,14 @@ import { ESLint, Linter } from "eslint";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../testing/sources.ts";
-import { ALLOWED_VALUES, ANY_JSON, LOCAL_TIME, SCRIPT_ARGS, type RestrictedSyntax } from "./restricted-syntax.ts";
+import {
+  ALLOWED_VALUES,
+  ANY_JSON,
+  BROWSER_LOCALE,
+  LOCAL_TIME,
+  SCRIPT_ARGS,
+  type RestrictedSyntax,
+} from "./restricted-syntax.ts";
 
 const linter = new Linter();
 
@@ -103,6 +110,21 @@ describe("禁じた書き方のセレクタ", () => {
       ANY_JSON,
     );
   });
+
+  it("ブラウザ: 言語を渡さない launch と newContext を落とし、渡したものは通す", () => {
+    expectFlagged(
+      [
+        `declare const chromium: any; declare const browser: any; declare const LOCALE_LAUNCH: object; declare const LOCALE_CONTEXT: object;`,
+        `export const x1 = chromium.launch(); // ✗`,
+        `export const x2 = chromium.launchPersistentContext("/tmp/p", { headless: true }); // ✗`,
+        `export const x3 = browser.newContext({ viewport: { width: 390, height: 844 } }); // ✗`,
+        `export const y1 = chromium.launch(LOCALE_LAUNCH);`,
+        `export const y2 = chromium.launch({ ...LOCALE_LAUNCH, headless: true });`,
+        `export const y3 = browser.newContext({ ...LOCALE_CONTEXT, viewport: { width: 390, height: 844 } });`,
+      ].join("\n"),
+      BROWSER_LOCALE,
+    );
+  });
 });
 
 describe("eslint.config.mjs の範囲", () => {
@@ -119,7 +141,7 @@ describe("eslint.config.mjs の範囲", () => {
     group.every((g) => selectors.has(g.selector));
 
   it.each([
-    // [パス, 区分値, 引数, 時刻, JSON]
+    // [パス, 区分値, 引数, 時刻, JSON]（ブラウザの言語は全部に掛かる）
     ["app/page.tsx", true, false, true, true],
     ["components/Button.tsx", true, false, true, true],
     ["lib/lists/queries.ts", true, false, true, true],
@@ -135,6 +157,7 @@ describe("eslint.config.mjs の範囲", () => {
     [".claude/hooks/pre-tool-use.ts", true, false, false, false],
   ] as const)("%s", async (rel, allowed, args, time, json) => {
     const selectors = await selectorsFor(rel);
+    expect(has(selectors, BROWSER_LOCALE)).toBe(true);
     expect([
       has(selectors, ALLOWED_VALUES),
       has(selectors, SCRIPT_ARGS),

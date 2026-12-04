@@ -38,7 +38,7 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 
 - GitHub Flow。ブランチは `main` から `<種類>/<番号>-<名前>`（種類は `feat`・`fix`・`chore`・`docs`・`refactor`・`test`）で切り、PR で `main` へ squash で入れる。
 - PR は skill `pr` で出す。push すると pre-push のフックが品質ゲート（`pnpm gate`）を回す。
-- いまはマージを人が押す。エージェントは PR の URL を渡して止まる（フックが止める）。
+- いまはマージを人が押す。エージェントは PR の URL を渡して止まる。
 - コミットメッセージ・PR・issue は日本語で書く。
 
 ## 開発時の注意
@@ -46,6 +46,7 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 - API キー・トークン・パスワードをコミットしない。秘密のファイル（`.env*`・`.dev.vars*`）は読まず、値の例は `.env.example` にダミーで書く。
 - `git stash`・`git config` の書き込み・名前一致の `pkill` は使わない（全 worktree に効く）。
 - 調べ物や機械作業を手分けするときは skill `delegate`。
+- 画面の確認は skill `verify-ui`。見終えたら `browser_close`、詰まったら `pnpm mcp:reap --browsers`。スクショは絶対にコミットしない。
 
 ## 触る場所で出し分けている規約
 

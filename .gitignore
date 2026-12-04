@@ -19,3 +19,7 @@ next-env.d.ts
 # エージェントの手元の設定と、タスクごとの worktree
 .claude/settings.local.json
 .claude/worktrees/
+
+# エージェントが撮った画像と Playwright MCP の出力（スナップショット・コンソール）。画像はコミットしない（履歴から消せない）
+/screenshots/
+.playwright-mcp/

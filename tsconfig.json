@@ -33,5 +33,5 @@
     ".cloudflare/types",
     ".claude/hooks/**/*.ts"
   ],
-  "exclude": ["node_modules", ".claude/worktrees", "scratch", "dist", ".vinext"]
+  "exclude": ["node_modules", ".claude/worktrees", "scratch", "dist", ".vinext", "screenshots", ".playwright-mcp"]
 }
