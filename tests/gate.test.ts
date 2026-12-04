@@ -31,8 +31,18 @@ describe("品質ゲートの入口", () => {
     expect(check).toBeLessThan(gate.search(/^\s*step /m));
   });
 
+  it("手元では、最初の工程より前にマシン全体の列に並び、通過したら記録する（docs/worktree.md）", () => {
+    const lock = gate.indexOf('single_run_lock "$SINGLE_RUN_HEAVY"');
+    const trap = gate.search(/^trap 'stop_lanes/m);
+    expect(lock).toBeGreaterThan(-1);
+    // レーンの trap より前に取る（取った後の INT / TERM は stop_lanes が抜け、抜けるときにロックが外れる）。
+    expect(lock).toBeLessThan(trap);
+    expect(gate.indexOf("gate_pass_covers")).toBeLessThan(lock);
+    expect(gate.indexOf("gate_pass_record")).toBeGreaterThan(gate.search(/^\s*step /m));
+  });
+
   it("push の前のフックは gate.sh を呼ぶ1行だけ、commit の前は lint-staged だけ", () => {
-    expect(commandLines(".husky/pre-push")).toEqual(["bash scripts/gate.sh"]);
+    expect(commandLines(".husky/pre-push")).toEqual(['bash scripts/gate.sh --hook "$@"']);
     expect(commandLines(".husky/pre-commit")).toEqual(["pnpm exec lint-staged --no-stash"]);
   });
 

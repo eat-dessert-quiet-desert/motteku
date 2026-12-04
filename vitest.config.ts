@@ -9,6 +9,7 @@
  * vite.config.ts（Cloudflare のプラグイン入り）は読ませない。
  */
 import { defineConfig } from "vitest/config";
+import { heavyLock } from "./scripts/lib/heavy-lock.ts";
 
 const SHELL = Boolean(process.env["VITEST_SHELL"]);
 
@@ -19,6 +20,8 @@ const SHELL = Boolean(process.env["VITEST_SHELL"]);
 const EXCLUDE = ["**/node_modules/**", ".claude/worktrees/**", "scratch/**", "dist/**", ".vinext/**"];
 
 export default defineConfig({
+  // 手元では、走らせるテストが1本でもあれば品質ゲートと同じ列に並ぶ（scripts/lib/heavy-lock.ts）。
+  plugins: [heavyLock()],
   test: {
     // 本番（Workers）は UTC。手元の時刻帯で通ってしまう日付の不具合を手元で再現する。
     env: { TZ: "UTC" },

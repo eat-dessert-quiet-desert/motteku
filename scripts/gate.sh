@@ -2,6 +2,21 @@
 # 品質ゲート。push の前（.husky/pre-push）・手で叩くとき（pnpm gate）・CI（.github/workflows/ci.yml）が同じこれを回す。
 # 入口を1本にしているのは、CI と手元で工程がずれないようにするため。工程を足すときはここに足す。
 #
+#   bash scripts/gate.sh                        … 手で回す（pnpm gate）
+#   bash scripts/gate.sh --hook <remote> <url>  … pre-push のフックから（標準入力に送る ref の一覧）
+#
+# ## 手元では1本ずつ（scripts/lib/single-run.sh）
+#
+# 複数の worktree で同時に回すと、1本ずつ回すより遅くなりマシンが唸るので、ゲート全体を重い工程の列に並ばせる
+# （CI は並ぶ相手がいないので並ばない）。中で呼ぶ build・test などは入れ子なので待たない。
+#
+# ## 通過の記録（scripts/lib/gate-pass.sh）
+#
+# 通過したら、作業ツリーが開始時・終了時とも綺麗で HEAD が同じときだけ、そのコミットを記録する。
+# pre-push のフックは、送るコミットが全部記録済みならゲートを回し直さずに返す。push は SSH なので、
+# フックの中で長く待つと GitHub が接続を切り「通過」と出たのに push されない。フックの中で SSH_IDLE_LIMIT を
+# 超えたら、記録してから落とす（もう一度 push すれば記録ですぐ通る）。
+#
 # ## レーン（並列）
 #
 #   A: typecheck → lint → build   … lint は型情報つきで tsc と同じ対象を読む。build は Vite（型を見ない）
@@ -19,6 +34,16 @@
 # 無効にならず、依存先の型が変わったときに型情報つきのルールの検知が漏れうるので、CI（CI=true）は全ファイルを見る。
 set -uo pipefail
 cd "$(dirname "$0")/.."
+GATE_STARTED=$(date +%s)
+
+# GitHub が SSH のアイドルの接続を切るまで（実測で約6分）より手前。フックが始まる前の ref の受け取りの分を見る。
+SSH_IDLE_LIMIT=300
+hook=false
+hook_url=""
+if [ "${1:-}" = "--hook" ]; then
+  hook=true
+  hook_url=${3:-}
+fi
 
 # git のフックとして呼ばれると、git が GIT_DIR などを env に入れる（worktree では必ず入る）。残したまま
 # テストを回すと、テストが一時ディレクトリで叩く git がこのリポジトリに当たる。
@@ -29,6 +54,24 @@ unset $(git rev-parse --local-env-vars)
 export PATH="$PWD/node_modules/.bin:$PATH"
 . scripts/lib/gate-node.sh
 check_node_major .nvmrc || exit 1
+
+. scripts/lib/gate-pass.sh
+if $hook; then
+  hook_input=$(cat)
+  if gate_pass_covers "$hook_input"; then
+    echo "品質ゲートを通過済みのコミットなので、回し直さない（$(gate_pass_file)）"
+    exit 0
+  fi
+fi
+
+# ゲート全体を重い工程の列に並ばせる。レーンの trap より前に取る（取った後の INT / TERM は stop_lanes が抜けて、
+# 抜けるときにロックが外れる）。
+if [ -z "${CI:-}" ]; then
+  . scripts/lib/single-run.sh
+  single_run_lock "$SINGLE_RUN_HEAVY"
+  [ "$SINGLE_RUN_WAITED" -eq 0 ] || printf '順番待ち %d秒 のあとに始める\n' "$SINGLE_RUN_WAITED"
+fi
+start_head=$(gate_clean_head)
 
 GATE_PID=$$
 CACHE=()
@@ -111,6 +154,21 @@ total=$(($(date +%s) - STARTED))
 if [ "$failed" -eq 0 ]; then
   rm -rf "$LOGDIR"
   printf '品質ゲートを通過（%d秒）\n' "$total"
+  end_head=$(gate_clean_head)
+  if [ -n "$start_head" ] && [ "$start_head" = "$end_head" ]; then
+    gate_pass_record "$end_head" && echo "通過を記録した（${end_head}）。このコミットの push はゲートを回し直さない"
+  fi
+  hook_sec=$(($(date +%s) - GATE_STARTED))
+  case "$hook_url" in
+    ssh://*) ssh=true ;;
+    *://*) ssh=false ;;
+    *:*) ssh=true ;; # git@github.com:owner/repo.git の形
+    *) ssh=false ;;
+  esac
+  if $hook && $ssh && [ "$hook_sec" -ge "$SSH_IDLE_LIMIT" ]; then
+    printf 'push のフックで %d秒 SSH の接続を開いたままにした。切られている恐れがあるので落とす。もう一度 push すれば記録ですぐ通る\n' "$hook_sec"
+    exit 1
+  fi
   exit 0
 fi
 
