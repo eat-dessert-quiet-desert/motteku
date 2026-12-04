@@ -19,5 +19,4 @@ paths:
 
 - Server Action は `ActionState`（`lib/access/action-state.ts`）を返す。知らせるのは `Form` のトーストだけ。
 - 文言は体言で。文の形（「。」・です／ます）は `tests/ui-copy.test.ts` が落とす。
-- 色は `app/globals.css` の `@theme` のトークンだけ。素のパレット色（`slate-500` など）を書かない。
 - 部品をマウントして確かめるテストは `*.test.tsx`（実ブラウザ）。
