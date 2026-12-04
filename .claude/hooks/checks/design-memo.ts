@@ -13,6 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { parseJson, toJsonObject } from "../../../lib/json.ts";
 import { verbOf, type SimpleCommand } from "../lib/shell.ts";
 import type { Check } from "../lib/types.ts";
 
@@ -52,19 +53,10 @@ export function addedDependencies(base: string | undefined, head: string | undef
 
 function depNames(pkg: string | undefined): Set<string> | undefined {
   if (pkg === undefined) return undefined;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(pkg);
-  } catch {
-    return undefined;
-  }
-  if (typeof parsed !== "object" || parsed === null) return undefined;
-  const names = new Set<string>();
-  for (const field of DEP_FIELDS) {
-    const deps: unknown = (parsed as Record<string, unknown>)[field];
-    if (typeof deps === "object" && deps !== null) for (const name of Object.keys(deps)) names.add(name);
-  }
-  return names;
+  const parsed = parseJson(pkg);
+  if (parsed === undefined) return undefined;
+  const fields = toJsonObject(parsed);
+  return new Set(DEP_FIELDS.flatMap((field) => Object.keys(toJsonObject(fields[field]))));
 }
 
 /** `git diff --unified=0` の出力から、足した `CREATE TABLE` の行（テーブル名）。 */
