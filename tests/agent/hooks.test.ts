@@ -107,6 +107,9 @@ const MUST_DENY: readonly Case[] = [
   { input: 'gh pr create --title x --body "<!-- Closes #1 -->"' },
   { input: 'gh pr create --title x --body "issue 12 を直した。#12"' },
   { input: "gh pr create --title x --body-file - <<'EOF'\n## 何を直したか\n\n直した\nEOF" },
+  // 長すぎる PR 本文（HTML コメントを除いて 1,500 字を超える）
+  { input: `gh pr create --title x --body "Closes #1 ${"あ".repeat(1491)}"` },
+  { input: `gh pr create --title x --body-file - <<'EOF'\nCloses #1\n<!-- 説明 -->\n${"- 変えた\n".repeat(300)}EOF` },
 ];
 
 const MUST_ALLOW: readonly Case[] = [
@@ -130,6 +133,11 @@ const MUST_ALLOW: readonly Case[] = [
   { input: 'gh pr create --title x --body "Closes https://github.com/o/r/issues/7"' },
   { input: "gh pr create --title x --body-file - <<'EOF'\n## 何を直したか\n\nCloses #8\nEOF" },
   { input: "gh pr create --fill" },
+  // PR 本文の長さ（ちょうど上限・HTML コメントは数えない・字はコードポイントで数える）
+  { input: `gh pr create --title x --body "Closes #1 ${"あ".repeat(1490)}"` },
+  { input: `gh pr create --title x --body "Closes #1 <!-- ${"説明".repeat(2000)} -->"` },
+  { input: `gh pr create --title x --body "Closes #1 ${"🍙".repeat(1490)}"` },
+  { input: `cat <<'EOF' > scratch/body.md\n${"あ".repeat(3000)}\nEOF` },
   // ふつうの git
   { input: "git merge origin/main" },
   { input: "git push -u origin HEAD" },
