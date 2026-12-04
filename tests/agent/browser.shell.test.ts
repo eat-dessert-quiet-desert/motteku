@@ -24,13 +24,17 @@ afterAll(() => {
   rmSync(BASE, { recursive: true, force: true });
 });
 
-/** 偽のブラウザ（自分＝テストのプロセスの子）。`; :` は bash が sleep に置き換わらないため。 */
+/**
+ * 偽のブラウザ（自分＝テストのプロセスの子）。シェルを通さず Node を立て、`--` の後ろに引数を並べて
+ * `ps` の args に本物と同じ `--user-data-dir=…` を出す。
+ */
 async function fakeBrowser(hash: string): Promise<number> {
   const profile = join(BASE, "ms-playwright-mcp", `mcp-chromium-headless-shell-${hash}`);
-  const p = spawn("bash", ["-c", "sleep 30; :", "headless_shell", "--headless", `--user-data-dir=${profile}`], {
-    stdio: "ignore",
-    env: childEnv(),
-  });
+  const p = spawn(
+    process.execPath,
+    ["-e", "setTimeout(() => {}, 30_000)", "--", "--headless", `--user-data-dir=${profile}`],
+    { stdio: "ignore", env: childEnv() },
+  );
   started.push(p);
   await new Promise((resolve) => p.once("spawn", resolve));
   if (p.pid === undefined) throw new Error("偽のブラウザが立たなかった");
