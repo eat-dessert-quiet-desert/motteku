@@ -70,6 +70,16 @@ gh pr checks <PR 番号> --watch
 
 `quality-gate` が落ちたら、ログ（`gh run view <run id> --log-failed`）を読んで直し、push し直す。
 
+全部が終わったら、ボット（CodeQL など）の指摘と衝突を読む。CodeQL は指摘があってもチェックを pass にする。
+
+```bash
+gh api "repos/:owner/:repo/code-scanning/alerts?ref=refs/pull/<PR 番号>/head&state=open" --jq '.[] | "\(.rule.id) \(.most_recent_instance.location.path):\(.most_recent_instance.location.start_line)"'
+gh api repos/:owner/:repo/pulls/<PR 番号>/comments --jq '.[] | "\(.user.login) \(.path):\(.line) \(.body)"'
+gh pr view <PR 番号> --json mergeable --jq .mergeable
+```
+
+空・`MERGEABLE` なら次へ（`UNKNOWN` なら数秒おいて引き直す）。指摘は直すか、直さない理由を PR にコメントする。`CONFLICTING` なら `git rebase origin/main` して手順4から。直して push したら、この手順6をやり直す。
+
 ## 7. issue にコメントする
 
 ```bash
