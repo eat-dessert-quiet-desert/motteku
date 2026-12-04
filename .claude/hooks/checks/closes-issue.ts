@@ -8,7 +8,7 @@
  * 閉じない PR（調べ物の途中経過など）は `Refs #<番号>` で通す。HTML コメント（テンプレートの説明）の中は数えない。
  * 判定できないとき（本文が読めない・`--fill` で本文をコミットから作る）は素通り。
  */
-import { readPrCreate } from "../lib/pr-create.ts";
+import { readPrCreate, writtenText } from "../lib/pr-create.ts";
 import type { Check } from "../lib/types.ts";
 
 /** `#12`・`owner/repo#12`・issue の URL。 */
@@ -22,7 +22,7 @@ const LINKED = new RegExp(
 
 /** 本文が issue を閉じるか参照しているか。 */
 export function linksIssue(body: string): boolean {
-  return LINKED.test(body.replace(/<!--[\s\S]*?-->/g, ""));
+  return LINKED.test(writtenText(body));
 }
 
 export const closesIssueCheck: Check = ({ commands, cwd }) => {

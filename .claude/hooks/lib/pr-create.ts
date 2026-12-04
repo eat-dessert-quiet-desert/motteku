@@ -1,5 +1,5 @@
 /**
- * `gh pr create` の読み取り（向け先・本文）。PR を作る瞬間に本文を見るフック（checks/design-memo.ts・checks/closes-issue.ts）が共有する。
+ * `gh pr create` の読み取り（向け先・本文）。PR を作る瞬間に本文を見るフック（checks/design-memo.ts・checks/closes-issue.ts・checks/pr-body-length.ts）が共有する。
  *
  * 本文は直書き（`--body` / `-b`）・ファイル（`--body-file` / `-F`。`-` ならヒアドキュメント）の全部を読む。
  * 読めなければ `body` は `undefined`（呼び手は素通りの合図として扱う）。
@@ -61,4 +61,9 @@ function readBodyFile(path: string | undefined, command: SimpleCommand, dir: str
   } catch {
     return undefined;
   }
+}
+
+/** 本文から HTML コメント（テンプレートの説明）を除いたもの。本文を見る判定は、書かれた文だけを見る。 */
+export function writtenText(body: string): string {
+  return body.replace(/<!--[\s\S]*?-->/g, "");
 }
