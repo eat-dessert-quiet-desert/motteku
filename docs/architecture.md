@@ -30,24 +30,25 @@
 
 方針を変えるときの直し漏れを防ぐため。まだ共通の形が見えないうちは2箇所までにとどめ、3箇所目が出たら必ず括り出す。寄せ先の名前は `CLAUDE.md` にも書いてある。
 
-| 判断                                                   | 寄せ先                                                | 状態                     |
-| ------------------------------------------------------ | ----------------------------------------------------- | ------------------------ |
-| 幹事と参加者のどちらとして通すか（リンクの値で決める） | `lib/access/`（`sheet-entry.ts`・`sheet-lookup.ts`）  | ある。#18 で固める       |
-| ページと書き込みの入口、止まる理由、書き込みの結果の型 | `lib/access/`（結果の型は `action-state.ts`）         | ある                     |
-| 区分値の許可値                                         | `lib/db/values.ts`（判定は型ガード `isAllowed`）      | ある                     |
-| リンクの値（推測できない値）の生成とハッシュ           | `lib/access/link-token.ts`                            | ある                     |
-| DB への接続                                            | `lib/db/`（`docs/db.md`）                             | ある                     |
-| 暦日の切り方（タイムゾーン）                           | `lib/time.ts`                                         | ある                     |
-| 画面をまたぐ文言                                       | `lib/copy/`                                           | ある                     |
-| 画面の部品（フォーム・送信・見出し・アイコン）         | `components/` の直下（`.claude/rules/ui.md`）         | ある。確認は使う段で作る |
-| 画面の URL                                             | `lib/href.ts`                                         | ある                     |
-| 環境の定義（Workers と D1 の束縛）                     | `cloudflare.config.ts`                                | ある                     |
-| JSON の読み取り（`any` に落とさない）                  | `lib/json.ts`                                         | ある                     |
-| フォームの値の読み取り（上限・NUL の除去）             | `lib/forms.ts`                                        | ある                     |
-| スクリプトの引数                                       | `scripts/lib/args.ts`                                 | ある                     |
-| 外部のサービスを呼ぶ口                                 | 呼ぶものが無い                                        | 呼ぶ段で issue を立てる  |
-| 走査テストのファイルの集め方・import の読み方          | `lib/testing/sources.ts`・`lib/testing/ts-project.ts` | ある                     |
-| 子プロセスの env と打ち切り                            | `lib/testing/child-env.ts`                            | ある                     |
+| 判断                                                     | 寄せ先                                                                                     | 状態                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------ |
+| 幹事と参加者のどちらとして通すか（リンクの値で決める）   | `lib/access/`（`sheet-entry.ts`・`sheet-lookup.ts`）                                       | ある                     |
+| ページと書き込みの入口、止まる理由、書き込みの結果の型   | `lib/access/`（結果の型は `action-state.ts`）                                              | ある                     |
+| 区分値の許可値                                           | `lib/db/values.ts`（判定は型ガード `isAllowed`）                                           | ある                     |
+| リンクの値（推測できない値）の生成とハッシュ             | `lib/access/link-token.ts`                                                                 | ある                     |
+| DB への接続                                              | `lib/db/`（`docs/db.md`）                                                                  | ある                     |
+| 暦日の切り方（タイムゾーン）                             | `lib/time.ts`                                                                              | ある                     |
+| 画面をまたぐ文言                                         | `lib/copy/`                                                                                | ある                     |
+| 画面の部品（フォーム・送信・見出し・アイコン）           | `components/` の直下（`.claude/rules/ui.md`）                                              | ある。確認は使う段で作る |
+| 画面の URL                                               | `lib/href.ts`                                                                              | ある                     |
+| 応答のヘッダ（セキュリティ・キャッシュ・検索に載せるか） | `next.config.ts` の `headers()`（どのパスに何が付くかは `tests/security-headers.test.ts`） | ある                     |
+| 環境の定義（Workers と D1 の束縛）                       | `cloudflare.config.ts`                                                                     | ある                     |
+| JSON の読み取り（`any` に落とさない）                    | `lib/json.ts`                                                                              | ある                     |
+| フォームの値の読み取り（上限・NUL の除去）               | `lib/forms.ts`                                                                             | ある                     |
+| スクリプトの引数                                         | `scripts/lib/args.ts`                                                                      | ある                     |
+| 外部のサービスを呼ぶ口                                   | 呼ぶものが無い                                                                             | 呼ぶ段で issue を立てる  |
+| 走査テストのファイルの集め方・import の読み方            | `lib/testing/sources.ts`・`lib/testing/ts-project.ts`                                      | ある                     |
+| 子プロセスの env と打ち切り                              | `lib/testing/child-env.ts`                                                                 | ある                     |
 
 ## 入れないと決めた機能
 
@@ -57,6 +58,7 @@
 | React Compiler                         | vinext では `vinext({ react: { compiler: true } })` と `oxc-transform-react` で入るが、`vitest.config.ts` は `vite.config.ts` を読まないので、テストが本番と別の変換で走る（モックの差し替えで壊れても気付けない）。画面が小さく、再描画で重い所も無いので得るものが小さい | 測って再描画の重い画面が出て、テストも本番と同じ変換を通せるとき     |
 | `src/` ディレクトリ                    | 移しても利点が無い。vinext の雛形も根の直下に置く                                                                                                                                                                                                                          | 見直さない                                                           |
 | proxy（middleware）での認可            | ログインが無く、幹事か参加者かはリンクの値で決まる。判定はページと書き込みの入口（`lib/access/`）で行い、proxy に置くと入口との二重持ちになる                                                                                                                              | ログインを入れるとき（仕様 `auth-security` の段で決め直す）          |
+| 幹事用リンクの再発行                   | ログインもメールも無く、本人を確かめる手段が無い。再発行の口は「幹事用リンクを持たない人が幹事になれる口」になる。失くしたら表を作り直してもらう                                                                                                                           | ログインかメールの確認を入れるとき                                   |
 
 ## vinext が対応していないもの
 

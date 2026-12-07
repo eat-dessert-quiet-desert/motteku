@@ -1,0 +1,87 @@
+/**
+ * どのパスにどのヘッダが付くかを固定する（next.config.ts の `headers()`。仕様 auth-security の AS18）。
+ *
+ * パスへの当て方は vinext 自身の照合（`matchHeaders`）に任せ、ここで正規表現を書き直さない。
+ * 見本のパスは app/ のページとルートから作るので、画面を足すと自動で見本に入る。
+ */
+import { matchHeaders } from "vinext/config/config-matchers";
+import { describe, expect, it } from "vitest";
+import nextConfig from "../next.config.ts";
+import { sourceFiles } from "../lib/testing/sources.ts";
+
+/** 動的な区画に入れる値。幹事用・参加用リンクの値と同じ形（base64url の22文字）。 */
+const SAMPLE_TOKEN = "AAAAAAAAAAAAAAAAAAAAAA";
+
+/** app/ のページとルートの URL（`[token]` は見本の値で埋める）。 */
+function appPaths(): string[] {
+  return sourceFiles({ roots: ["app"] })
+    .filter((rel) => /\/(page\.tsx|route\.ts)$/.test(rel))
+    .map((rel) => {
+      const dir = rel.replace(/^app/, "").replace(/\/(page\.tsx|route\.ts)$/, "");
+      return (dir === "" ? "/" : dir).replace(/\[[^\]/]+\]/g, SAMPLE_TOKEN);
+    });
+}
+
+/** ページとルートに加え、app/ に無いもの（まだ作っていない参加者のページ・存在しないパス）。 */
+const PATHS = [...new Set([...appPaths(), `/s/${SAMPLE_TOKEN}`, "/no-such-page"])];
+const PAGES_EXCEPT_TOP = PATHS.filter((p) => p !== "/");
+const STATIC_ASSET = "/_next/static/chunks/app.js";
+
+const SECURITY = {
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "strict-transport-security": "max-age=63072000; includeSubDomains",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "content-security-policy": "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+};
+const NO_STORE = { "cache-control": "no-store, must-revalidate" };
+const NOINDEX = { "x-robots-tag": "noindex, nofollow" };
+
+if (!nextConfig.headers) throw new Error("next.config.ts に headers() が無い");
+/** vinext の照合に渡す形。条件つき（`has`・`missing`）の規則は、パスの見本だけでは確かめられないので落とす。 */
+const rules = (await nextConfig.headers()).map(({ source, headers, has, missing }) => {
+  if (has ?? missing) throw new Error(`${source}: 条件つきの規則は、条件ごとの見本をこのテストに足してから使う`);
+  return { source, headers };
+});
+
+/** パスに当たるヘッダ（名前は小文字）。同じ名前が2本当たれば値を並べて返す。 */
+function headersFor(pathname: string): Record<string, string | string[]> {
+  const ctx = { headers: new Headers(), cookies: {}, query: new URLSearchParams(), host: "localhost" };
+  const out: Record<string, string | string[]> = {};
+  for (const { key, value } of matchHeaders(pathname, rules, ctx)) {
+    const name = key.toLowerCase();
+    const prev = out[name];
+    out[name] = prev === undefined ? value : [prev, value].flat();
+  }
+  return out;
+}
+
+describe("セキュリティヘッダ", () => {
+  it("見本のパスが空振りしていない（幹事のページと API を含む）", () => {
+    expect(PATHS).toContain("/");
+    expect(PATHS).toContain(`/o/${SAMPLE_TOKEN}`);
+    expect(PATHS.some((p) => p.startsWith("/api/"))).toBe(true);
+  });
+
+  it.each(PATHS)("%s にセキュリティヘッダと no-store が付き、同じ名前は1本だけ", (path) => {
+    const headers = headersFor(path);
+    // CSP は後の規則が丸ごと置き換え、X-Frame-Options は2本付くと矛盾してブロックされる。名前ごとに規則を1本にする。
+    const doubled = Object.keys(headers).filter((name) => Array.isArray(headers[name]));
+    expect(doubled, "next.config.ts の headers() で、この名前を付ける規則を1本にまとめる").toEqual([]);
+    expect(headers).toMatchObject({ ...SECURITY, ...NO_STORE });
+  });
+
+  it.each(PAGES_EXCEPT_TOP)("%s は検索に載せない", (path) => {
+    expect(headersFor(path)).toMatchObject(NOINDEX);
+  });
+
+  it("トップは noindex を付けない（検索に載せる作りは #20）", () => {
+    expect(headersFor("/")).not.toHaveProperty("x-robots-tag");
+  });
+
+  it("ビルド成果物は no-store にしない（ファイル名にハッシュが入り、長く置いてよい）", () => {
+    expect(headersFor(STATIC_ASSET)).toMatchObject(SECURITY);
+    expect(headersFor(STATIC_ASSET)).not.toHaveProperty("cache-control");
+  });
+});
