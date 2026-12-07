@@ -37,6 +37,7 @@
 | 区分値の許可値                                           | `lib/db/values.ts`（判定は型ガード `isAllowed`）                                           | ある                     |
 | リンクの値（推測できない値）の生成とハッシュ             | `lib/access/link-token.ts`                                                                 | ある                     |
 | DB への接続                                              | `lib/db/`（`docs/db.md`）                                                                  | ある                     |
+| 画面が古いことの検知（楽観ロックの版を進める）           | `lib/db/revision.ts` の `saveIfUnchanged`（外での UPDATE は `tests/db-writes.test.ts`）    | ある                     |
 | 暦日の切り方（タイムゾーン）                             | `lib/time.ts`                                                                              | ある                     |
 | 画面をまたぐ文言                                         | `lib/copy/`                                                                                | ある                     |
 | 画面の部品（フォーム・送信・見出し・アイコン）           | `components/` の直下（`.claude/rules/ui.md`）                                              | ある。確認は使う段で作る |

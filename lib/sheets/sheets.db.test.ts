@@ -39,7 +39,9 @@ describe("表を作って幹事のリンクで開く", () => {
       .returning();
     const tea = view?.items[1];
     if (p === undefined || tea === undefined) throw new Error("参加者か品目が作れない");
-    expect(await setClaim(t.db, { itemId: tea.id, participantId: p.id, quantity: 4 })).toBe(true);
+    expect(await setClaim(t.db, { itemId: tea.id, itemRevision: tea.revision, participantId: p.id, quantity: 4 })).toBe(
+      true,
+    );
     expect((await organizerView(t.db, sheetId))?.items[1]?.claimed).toBe(4);
   });
 

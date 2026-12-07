@@ -39,14 +39,24 @@ async function claimedTotal(itemId: string): Promise<number> {
   return row?.total ?? 0;
 }
 
+/** 画面に読み込んだ時点の品目（id と版）で引き受ける。 */
+const claim = (item: { id: string; revision: number }, participantId: string, quantity: number) =>
+  setClaim(t.db, { itemId: item.id, itemRevision: item.revision, participantId, quantity });
+
+async function currentItem(itemId: string) {
+  const [row] = await t.db.select().from(items).where(eq(items.id, itemId));
+  if (row === undefined) throw new Error("品目が無い");
+  return row;
+}
+
 describe("引き受け（setClaim）", () => {
   it("残りの範囲なら書き、超えるなら書かない", async () => {
     const { item, ps } = await seed(3, 2);
     const [a, b] = ps;
     if (a === undefined || b === undefined) throw new Error("参加者が足りない");
-    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 2 })).toBe(true);
-    expect(await setClaim(t.db, { itemId: item.id, participantId: b.id, quantity: 2 })).toBe(false);
-    expect(await setClaim(t.db, { itemId: item.id, participantId: b.id, quantity: 1 })).toBe(true);
+    expect(await claim(item, a.id, 2)).toBe(true);
+    expect(await claim(item, b.id, 2)).toBe(false);
+    expect(await claim(item, b.id, 1)).toBe(true);
     expect(await claimedTotal(item.id)).toBe(3);
   });
 
@@ -54,9 +64,9 @@ describe("引き受け（setClaim）", () => {
     const { item, ps } = await seed(3, 1);
     const [a] = ps;
     if (a === undefined) throw new Error("参加者が足りない");
-    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 2 })).toBe(true);
-    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 3 })).toBe(true);
-    expect(await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 4 })).toBe(false);
+    expect(await claim(item, a.id, 2)).toBe(true);
+    expect(await claim(item, a.id, 3)).toBe(true);
+    expect(await claim(item, a.id, 4)).toBe(false);
     const rows = await t.db.select().from(claims).where(eq(claims.itemId, item.id));
     expect(rows.map((r) => r.quantity)).toEqual([3]);
   });
@@ -66,22 +76,40 @@ describe("引き受け（setClaim）", () => {
     const { ps } = await seed(3, 1);
     const [other] = ps;
     if (other === undefined) throw new Error("参加者が足りない");
-    expect(await setClaim(t.db, { itemId: item.id, participantId: other.id, quantity: 1 })).toBe(false);
+    expect(await claim(item, other.id, 1)).toBe(false);
     expect(await claimedTotal(item.id)).toBe(0);
   });
 
   it("同時に引き受けても必要数を超えない", async () => {
     const { item, ps } = await seed(3, 8);
-    const results = await Promise.all(
-      ps.map((p) => setClaim(t.db, { itemId: item.id, participantId: p.id, quantity: 1 })),
-    );
+    const results = await Promise.all(ps.map((p) => claim(item, p.id, 1)));
     expect(results.filter(Boolean)).toHaveLength(3);
     expect(await claimedTotal(item.id)).toBe(3);
   });
 
-  it("0 以下・整数でない数は DB に問い合わせる前に弾く", async () => {
-    await expect(setClaim(t.db, { itemId: "x", participantId: "y", quantity: 0 })).rejects.toThrow(RangeError);
-    await expect(setClaim(t.db, { itemId: "x", participantId: "y", quantity: 1.5 })).rejects.toThrow(RangeError);
+  it("見た後に幹事が品目を直していたら、古い画面からは引き受けず、読み直した版なら通す", async () => {
+    const { item, ps } = await seed(3, 1);
+    const [a] = ps;
+    if (a === undefined) throw new Error("参加者が足りない");
+    expect(await setRequired(t.db, { itemId: item.id, revision: item.revision, required: 1 })).toBe(true);
+    expect(await claim(item, a.id, 1)).toBe(false);
+    expect(await claimedTotal(item.id)).toBe(0);
+    expect(await claim(await currentItem(item.id), a.id, 1)).toBe(true);
+  });
+
+  it("引き受けても品目の版は進まない（幹事の画面を古くしない）", async () => {
+    const { item, ps } = await seed(3, 1);
+    const [a] = ps;
+    if (a === undefined) throw new Error("参加者が足りない");
+    expect(await claim(item, a.id, 1)).toBe(true);
+    expect((await currentItem(item.id)).revision).toBe(item.revision);
+  });
+
+  it("0 以下・整数でない数と版は DB に問い合わせる前に弾く", async () => {
+    const item = { id: "x", revision: 1 };
+    await expect(claim(item, "y", 0)).rejects.toThrow(RangeError);
+    await expect(claim(item, "y", 1.5)).rejects.toThrow(RangeError);
+    await expect(claim({ id: "x", revision: 0 }, "y", 1)).rejects.toThrow(RangeError);
   });
 });
 
@@ -90,11 +118,22 @@ describe("必要数の変更（setRequired）", () => {
     const { item, ps } = await seed(5, 1);
     const [a] = ps;
     if (a === undefined) throw new Error("参加者が足りない");
-    await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 3 });
-    expect(await setRequired(t.db, { itemId: item.id, required: 2 })).toBe(false);
-    expect(await setRequired(t.db, { itemId: item.id, required: 3 })).toBe(true);
-    const [row] = await t.db.select().from(items).where(eq(items.id, item.id));
-    expect(row?.required).toBe(3);
+    await claim(item, a.id, 3);
+    expect(await setRequired(t.db, { itemId: item.id, revision: item.revision, required: 2 })).toBe(false);
+    expect(await setRequired(t.db, { itemId: item.id, revision: item.revision, required: 3 })).toBe(true);
+    const row = await currentItem(item.id);
+    expect([row.required, row.revision]).toEqual([3, item.revision + 1]);
+  });
+
+  it("同じ版から2つの画面で直すと、先の1つだけが通り、後の1つは上書きしない", async () => {
+    const { item } = await seed(5, 0);
+    const results = await Promise.all(
+      [4, 6].map((required) => setRequired(t.db, { itemId: item.id, revision: item.revision, required })),
+    );
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const row = await currentItem(item.id);
+    expect(row.required).toBe(results[0] === true ? 4 : 6);
+    expect(row.revision).toBe(item.revision + 1);
   });
 });
 
@@ -126,7 +165,7 @@ describe("DB 制約", () => {
     const { sheet, item, ps } = await seed(3, 1);
     const [a] = ps;
     if (a === undefined) throw new Error("参加者が足りない");
-    await setClaim(t.db, { itemId: item.id, participantId: a.id, quantity: 1 });
+    await claim(item, a.id, 1);
     await t.db.delete(sheets).where(eq(sheets.id, sheet.id));
     expect(await t.db.select().from(items).where(eq(items.sheetId, sheet.id))).toEqual([]);
     expect(await t.db.select().from(participants).where(eq(participants.sheetId, sheet.id))).toEqual([]);
