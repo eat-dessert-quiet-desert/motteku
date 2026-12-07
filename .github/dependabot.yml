@@ -2,14 +2,18 @@
 # PR はすべて main 向けに届き、CI の quality-gate を通ったものだけがマージできる。
 version: 2
 updates:
-  # npm の依存は週1回。minor と patch は1本の PR にまとめ、major は依存ごとに別の PR にする（壊れたときに原因を絞るため）。
+  # npm の依存は週1回、major も含めて1本の PR にまとめる。PR を分けると、どれも同じ pnpm-lock.yaml を書き換えるので、
+  # 1本マージするたびに残りが衝突して載せ直しを待つことになる。
+  # 1本が落ちたら、PR 本文の一覧から怪しい依存を手元で1つずつ戻して原因を絞る。手が止まる依存は
+  # `@dependabot ignore <依存名> major version` で外すか、グループに exclude-patterns を足して別の PR に出す。
+  # security updates はこのグループの対象外で、これまでどおり依存ごとの PR として届く。
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      npm:
+        update-types: [major, minor, patch]
 
   # actions は commit SHA で固定しているので、知らせてもらわないと古いまま残る。
   - package-ecosystem: github-actions
