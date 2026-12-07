@@ -31,13 +31,13 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 
 - 作業は GitHub の issue から始める（skill `start`）。TODO・残課題はコードや docs に書かず issue にする。
 - 作業は `.claude/worktrees/` の worktree で行う。作るのは `EnterWorktree`（skill `start`）、消すのは `pnpm wt:rm`。本体のクローンは `main` のまま置く。
-- 1回の作業（1スレッド）で扱う issue は1つ。作業中に見つけた不具合は、聞かずにその PR で直す。
+- 1スレッドで扱う issue は1つ。着手を頼まれたら PR まで了承を取らずに進める（仕様の手順0も）。決め所は推奨で決めて設計メモに書き、見つけた不具合は聞かずにその PR で直す。
 - 指示の置き場を足す・直すときは skill `claude-config`。理由と手順は `docs/README.md` の索引から引く。
 
 ## ブランチと PR
 
 - GitHub Flow。ブランチは `main` から `<種類>/<番号>-<名前>`（種類は `feat`・`fix`・`chore`・`docs`・`refactor`・`test`）で切り、PR で `main` へ squash で入れる。
-- PR は skill `pr` で出す。push すると pre-push のフックが品質ゲート（`pnpm gate`）を回す。
+- PR は skill `pr` で出す（push 前に品質ゲート `pnpm gate`）。
 - いまはマージを人が押す。エージェントは PR の URL を渡して止まる。
 - コミットメッセージ・PR・issue は日本語で書く。
 
@@ -45,7 +45,6 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 
 - API キー・トークン・パスワードをコミットしない。秘密のファイル（`.env*`・`.dev.vars*`）は読まず、値の例は `.env.example` にダミーで書く。
 - `git stash`・`git config` の書き込み・名前一致の `pkill` は使わない（全 worktree に効く）。
-- 調べ物や機械作業を手分けするときは skill `delegate`。
 - 画面の確認は skill `verify-ui`。見終えたら `browser_close`、詰まったら `pnpm mcp:reap --browsers`。スクショは絶対にコミットしない。
 
 ## 触る場所で出し分けている規約
