@@ -20,3 +20,14 @@ export function participantPath(token: string): string {
 export function absoluteUrl(origin: string, path: string): string {
   return new URL(path, origin).toString();
 }
+
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/**
+ * Host と `x-forwarded-proto` から起点（`https://<host>`）を作る。プロトコルが無い・知らない値なら、
+ * 手元（ループバック）は http、ほかは https。リクエストから読むのは lib/access/request-origin.ts。
+ */
+export function originOf(host: string, forwardedProto: string | null): string {
+  const proto = forwardedProto === "http" || forwardedProto === "https" ? forwardedProto : null;
+  return `${proto ?? (LOOPBACK.test(host) ? "http" : "https")}://${host}`;
+}

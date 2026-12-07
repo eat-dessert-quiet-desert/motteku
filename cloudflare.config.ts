@@ -9,6 +9,12 @@ export const LOCAL_D1_ID = "113b59d1-7ce7-40ce-a87f-a8e153959b52";
 /** 本番の D1 の id を置く環境変数。アカウントの資源を特定できるのでコミットせず、手元の `.env` に置く（`.env.example`）。 */
 export const PRODUCTION_D1_ID_VAR = "PRODUCTION_D1_ID";
 
+/**
+ * Cloudflare Web Analytics のサイトの token を置く環境変数（#20）。ページに載る値だが、アカウントのサイトを指すので
+ * コミットせず手元の `.env` に置く。無ければビーコンを出さない（デプロイは止めない）。読むのは本番だけ。
+ */
+export const WEB_ANALYTICS_TOKEN_VAR = "WEB_ANALYTICS_TOKEN";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type EnvironmentName = "local" | "production";
@@ -21,9 +27,12 @@ export type EnvironmentName = "local" | "production";
  * - local: それ以外。`vite dev`（mode は development）・`pnpm build` と `pnpm start`（`--mode local-build`。`local` は .env.local と重なるので Vite が mode 名に許さない）・mode を渡さない `cf`。
  *   `vite build` と `vite preview` は既定の mode が production なので、package.json の script で mode を変えている。
  */
-export const ENVIRONMENTS: Record<EnvironmentName, { readonly d1Id: () => string }> = {
-  local: { d1Id: () => LOCAL_D1_ID },
-  production: { d1Id: productionD1Id },
+export const ENVIRONMENTS: Record<
+  EnvironmentName,
+  { readonly d1Id: () => string; readonly webAnalyticsToken: () => string }
+> = {
+  local: { d1Id: () => LOCAL_D1_ID, webAnalyticsToken: () => "" },
+  production: { d1Id: productionD1Id, webAnalyticsToken: () => process.env[WEB_ANALYTICS_TOKEN_VAR]?.trim() ?? "" },
 };
 
 export function environmentOf(mode: string | undefined): EnvironmentName {
@@ -62,6 +71,8 @@ export default defineConfig((ctx) => {
         DB: bindings.d1({ name: "motteku", id: ENVIRONMENTS[environment].d1Id() }),
         // 画面に出す環境の名前（production 以外で出す。app/layout.tsx）。
         APP_ENV: bindings.text<EnvironmentName>(environment),
+        // トップに載せるアクセス解析のビーコンの token。空なら出さない（components/AnalyticsBeacon.tsx）。
+        WEB_ANALYTICS_TOKEN: bindings.text(ENVIRONMENTS[environment].webAnalyticsToken()),
         // vinext が例外を既定で console.error に出すのを止め、onRequestError を唯一の口にする（実際のパスを書かないため）。
         VINEXT_QUIET: bindings.text("1"),
       },

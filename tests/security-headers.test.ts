@@ -22,13 +22,17 @@ function appPaths(): string[] {
   return sourceFiles({ roots: ["app"] })
     .filter((rel) => /\/(page\.tsx|route\.ts)$/.test(rel))
     .map((rel) => {
-      const dir = rel.replace(/^app/, "").replace(/\/(page\.tsx|route\.ts)$/, "");
+      // ルートグループ（`(site)` など）は URL に出ない。
+      const dir = rel
+        .replace(/^app/, "")
+        .replace(/\/(page\.tsx|route\.ts)$/, "")
+        .replace(/\/\([^)/]+\)/g, "");
       return (dir === "" ? "/" : dir).replace(/\[[^\]/]+\]/g, SAMPLE_TOKEN);
     });
 }
 
-/** ページとルートに加え、app/ に無いもの（まだ作っていない参加者のページ・存在しないパス）。 */
-const PATHS = [...new Set([...appPaths(), `/s/${SAMPLE_TOKEN}`, "/no-such-page"])];
+/** ページとルートに加え、app/ に無いもの（まだ作っていない参加者のページ・存在しないパス・メタデータのルート）。 */
+const PATHS = [...new Set([...appPaths(), `/s/${SAMPLE_TOKEN}`, "/no-such-page", "/robots.txt", "/sitemap.xml"])];
 const PAGES_EXCEPT_TOP = PATHS.filter((p) => p !== "/");
 const STATIC_ASSET = "/_next/static/chunks/app.js";
 
@@ -85,7 +89,7 @@ describe("セキュリティヘッダ", () => {
     expect(headersFor(path)).toMatchObject(NOINDEX);
   });
 
-  it("トップは noindex を付けない（検索に載せる作りは #20）", () => {
+  it("トップは noindex を付けない（検索に載せるのはトップだけ。app/robots.ts・app/sitemap.ts）", () => {
     expect(headersFor("/")).not.toHaveProperty("x-robots-tag");
   });
 

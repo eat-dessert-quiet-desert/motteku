@@ -1,12 +1,12 @@
-import { ActionRow } from "../components/ActionRow.tsx";
-import { fieldClass } from "../components/field.ts";
-import { Form } from "../components/Form.tsx";
-import { Heading } from "../components/Heading.tsx";
-import { ItemRows } from "../components/sheets/ItemRows.tsx";
-import { SubmitButton } from "../components/SubmitButton.tsx";
-import { TEXT_LIMITS } from "../lib/forms.ts";
-import { createSheet } from "../lib/sheets/actions.ts";
-import { SHEET_FIELDS } from "../lib/sheets/input.ts";
+import { ActionRow } from "../../components/ActionRow.tsx";
+import { fieldClass } from "../../components/field.ts";
+import { Form } from "../../components/Form.tsx";
+import { Heading } from "../../components/Heading.tsx";
+import { ItemRows } from "../../components/sheets/ItemRows.tsx";
+import { SubmitButton } from "../../components/SubmitButton.tsx";
+import { TEXT_LIMITS } from "../../lib/forms.ts";
+import { createSheet } from "../../lib/sheets/actions.ts";
+import { SHEET_FIELDS } from "../../lib/sheets/input.ts";
 
 /** 表を作る（幹事の入口）。登録は無く、作ると幹事のページへ移る。 */
 export default function Home() {

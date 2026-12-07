@@ -72,6 +72,7 @@
     "wt:setup": "bash scripts/worktree/setup.sh",
     "wt:rm": "bash scripts/worktree/remove.sh",
     "wt:prune": "bash scripts/worktree/prune.sh",
+    "og:image": "node scripts/og-image.ts",
     "mcp:setup": "node scripts/mcp-setup.ts",
     "mcp:reap": "node scripts/mcp-reap.ts",
     "prepare": "husky"
