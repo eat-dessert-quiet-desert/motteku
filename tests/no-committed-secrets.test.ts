@@ -32,6 +32,8 @@ const SECRET_PATTERNS: readonly { name: string; re: RegExp; requireDigit?: true 
     name: "Cloudflare のアカウント ID",
     re: /\b(?:CLOUDFLARE_ACCOUNT_ID\s*[=:]\s*["']?|accountId\s*:\s*["']|"?account_id"?\s*[=:]\s*["'])[0-9a-f]{32}\b/,
   },
+  // 本番の D1 の id。手元の D1 の id（cloudflare.config.ts の LOCAL_D1_ID）はどのアカウントの資源でもないので拾わない。
+  { name: "本番の D1 の id", re: /\bPRODUCTION_D1_ID\s*[=:]\s*["']?[0-9a-f]{8}-[0-9a-f]{4}-/ },
 ];
 
 /** 接続文字列のパスワード部。12文字以上で英字と数字が混ざるもの（生成された実物）だけを拾う。 */
@@ -76,6 +78,7 @@ describe("鍵らしき文字列をコミットしない", () => {
       "CLOUDFLARE_ACCOUNT_ID=" + "0a".repeat(16),
       'accountId: "' + "1b".repeat(16) + '"',
       '"account_id": "' + "2c".repeat(16) + '"',
+      "PRODUCTION_D1_ID=" + "4e".repeat(4) + "-0a1b-2c3d-4e5f-" + "6a".repeat(6),
     ]) {
       expect(one(sample), sample.slice(0, 12)).toHaveLength(1);
     }
@@ -86,6 +89,7 @@ describe("鍵らしき文字列をコミットしない", () => {
       "postgres://u:${DATABASE_PASSWORD}@db.example.com/app",
       "CLOUDFLARE_ACCOUNT_ID=",
       'const D1_ID = "' + "3d".repeat(16) + '"',
+      "PRODUCTION_D1_ID=",
     ]) {
       expect(one(allowed), allowed).toEqual([]);
     }

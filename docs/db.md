@@ -13,7 +13,7 @@
 - drizzle の migrator と `drizzle-kit push` は使わない。当てる口は `cf d1 migrations apply` の1つで、`d1_migrations` 表にファイル名で記録される
 - 並行ブランチで同じ番号の migration ができたら、`main` を取り込んでから自分の migration を消し、`pnpm db:generate` をやり直す（journal と .sql の食い違いはテストが落とす）
 - schema を変えて generate を忘れると、テストが「最新のスナップショットと schema に差がある」で落ちる
-- 旧いコードを壊す変更（列の削除・改名・既存列への NOT NULL）は、デプロイの間に旧いコードが新しいスキーマの上で動くので段に割る。段の割り方と台帳は本番運用の前（#19）に入れる
+- 旧いコードを壊す変更（列の削除・改名・既存列への NOT NULL）は、デプロイの間に旧いコードが新しいスキーマの上で動くので段に割る。段の割り方と台帳は本番運用の前（#67）に入れる
 
 ## 書き方
 
@@ -33,9 +33,9 @@ D1 で当たらないもの: 対話的トランザクションと変更者の記
 
 画面から DB 層を引かない（DB5）と `sql<Date>` の mapWith・生の `count(`（DB19）は lint が落とす（`lib/eslint/restricted-syntax.ts`）。直書きが0件から始めたので、天井つきの台帳は持たない。
 
-後の issue で入れるもの: 単行取得の置き場と走査（DB4。#42）、楽観ロック・段に割るスキーマ変更・seed の形（DB9・DB16・DB20。本番運用の前の #19）。
+後の issue で入れるもの: 単行取得の置き場と走査（DB4。#42）、楽観ロック・段に割るスキーマ変更・seed の形（DB9・DB16・DB20。本番運用の前の #67）。
 
 ## 手元とテストの D1
 
-- 手元: dev サーバーと `cf d1 migrations apply --local` は、作業場所の中の `.cloudflare/state/` を共有する。置き場は `cloudflare.config.ts` の D1 の id で決まる（`cf` は宛先を id でしか受けないので、手元用の id を書いてある。本番の D1 を作ったら #19 でその id に置き換える）
+- 手元: dev サーバーと `cf d1 migrations apply --local` は、作業場所の中の `.cloudflare/state/` を共有する。置き場は `cloudflare.config.ts` の `LOCAL_D1_ID` で決まる（`cf` は宛先を id でしか受けないので、どのアカウントの資源でもない手元用の id を書いてある。本番の D1 の id は手元の `.env` に置く。`docs/deploy.md`）
 - テスト: `*.db.test.ts` はテストファイルごとに Miniflare で空の D1 を起こし、`migrations/` を全部当ててから回る（`lib/testing/d1.ts`。`docs/testing.md`）

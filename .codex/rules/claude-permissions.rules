@@ -12,3 +12,4 @@ prefix_rule(pattern = ["vinext-cloudflare", "deploy"], decision = "prompt", just
 prefix_rule(pattern = ["cf", "deploy"], decision = "prompt", justification = "本番へのデプロイは人がその場で判断する")
 prefix_rule(pattern = ["wrangler", "deploy"], decision = "prompt", justification = "本番へのデプロイは人がその場で判断する")
 prefix_rule(pattern = ["wrangler", "secret"], decision = "prompt", justification = "本番の秘密の値を扱う")
+prefix_rule(pattern = ["cf", "workers", "secrets"], decision = "prompt", justification = "本番の秘密の値を扱う")

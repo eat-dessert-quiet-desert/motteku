@@ -52,7 +52,8 @@
       "Bash(vinext-cloudflare deploy *)",
       "Bash(cf deploy *)",
       "Bash(wrangler deploy *)",
-      "Bash(wrangler secret *)"
+      "Bash(wrangler secret *)",
+      "Bash(cf workers secrets *)"
     ]
   },
   "hooks": {
