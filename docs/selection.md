@@ -14,6 +14,7 @@
 | テストランナーのブラウザ         | `@vitest/browser-playwright`・`playwright`（Chromium の headless shell） | jsdom は CSS もレイアウトもフォーカスも本物でなく、フォームの既定の動き（必須チェック・reset）を写せない。vitest 5 の browser mode はプロバイダが別パッケージ。描画は `react-dom/client` を数行で包む（`lib/testing/render.tsx`）ので `vitest-browser-react` は入れない | vitest の browser mode の形が変わった          | #17        |
 | アイコン                         | lucide-react                                                             | アイコンごとに import でき束が小さい。ISC。heroicons は数が少なく、SVG の自作は1つずつ描くことになる。import してよいのは `components/icons.ts` だけ（lint）                                                                                                            | 保守が止まった・束が重くなった                 | #17        |
 | エージェントの画面確認のブラウザ | Playwright MCP（user スコープ。版は `scripts/lib/mcp-setup.ts`）         | 作業場所ごとに別のブラウザが立ち、並行セッションと噛み合う。`browser_find` で要素だけ取れる。chrome-devtools-mcp はツール定義が重く部分検索が無い。Claude in Chrome は普段のログイン状態を共有し、並行セッションで応答を取り違える                                      | 版を上げてプロファイル名・引数の形が変わった   | #15        |
+| TypeScript の型検査と構文解析    | ネイティブ版の `tsc` と公式の互換パッケージ `@typescript/typescript6`    | npm エイリアスで、ESLint と走査テストが使うコンパイラ API を維持できる                                                                                                                                                                                                  | ESLint と走査テストが新 API に対応した         | #9         |
 
 ## 標準機能へ寄せたもの（自作をやめた）
 
