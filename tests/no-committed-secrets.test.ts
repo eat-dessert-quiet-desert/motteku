@@ -26,6 +26,12 @@ const SECRET_PATTERNS: readonly { name: string; re: RegExp; requireDigit?: true 
   { name: "Slack のトークン", re: /\bxox[abprs]-[A-Za-z0-9-]{12,}/ },
   { name: "Google の API キー", re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { name: "秘密鍵のブロック", re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/ },
+  // 鍵ではないが、どのアカウントで動かしているかを公開してしまう。手元の .env に置く（.env.example）。
+  // 32桁の16進はハッシュにも多いので、アカウント ID を入れる名前に続くものだけを拾う。
+  {
+    name: "Cloudflare のアカウント ID",
+    re: /\b(?:CLOUDFLARE_ACCOUNT_ID\s*[=:]\s*["']?|accountId\s*:\s*["']|"?account_id"?\s*[=:]\s*["'])[0-9a-f]{32}\b/,
+  },
 ];
 
 /** 接続文字列のパスワード部。12文字以上で英字と数字が混ざるもの（生成された実物）だけを拾う。 */
@@ -67,6 +73,9 @@ describe("鍵らしき文字列をコミットしない", () => {
       "AIza" + "g4".repeat(17) + "h",
       "-----BEGIN RSA " + "PRIVATE KEY-----",
       "postgres://owner:Ab12Cd34Ef56" + "@db.example.com/app",
+      "CLOUDFLARE_ACCOUNT_ID=" + "0a".repeat(16),
+      'accountId: "' + "1b".repeat(16) + '"',
+      '"account_id": "' + "2c".repeat(16) + '"',
     ]) {
       expect(one(sample), sample.slice(0, 12)).toHaveLength(1);
     }
@@ -75,6 +84,8 @@ describe("鍵らしき文字列をコミットしない", () => {
       'const SECRET = "sk-fixture-must-never-be-printed"',
       "postgres://postgres:postgres@localhost:5432/app",
       "postgres://u:${DATABASE_PASSWORD}@db.example.com/app",
+      "CLOUDFLARE_ACCOUNT_ID=",
+      'const D1_ID = "' + "3d".repeat(16) + '"',
     ]) {
       expect(one(allowed), allowed).toEqual([]);
     }
