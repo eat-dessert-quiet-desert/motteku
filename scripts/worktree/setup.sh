@@ -4,7 +4,7 @@
 #
 #   1. `pnpm install --frozen-lockfile`（重い工程の列に並ぶ。husky の prepare が .husky/_ を作る）
 #   2. 本体の手元の秘密のファイル（.dev.vars など）を写す（secrets-init.sh）
-#   3. git がこの worktree で push 前のフックを見つけられるかを確かめる
+#   3. git がこの worktree で コミット前のフックを見つけられるかを確かめる
 #   4. 手元の D1（作業場所の中の .cloudflare/state/）へマイグレーションを全部当て、未適用が残れば失敗で終える
 #      （`pnpm db:migrate:local`。マイグレーションをまだ持たない古いブランチでは飛ばす）
 #
@@ -35,8 +35,8 @@ say "pnpm install --frozen-lockfile（${DIR}）"
 bash "$HERE/secrets-init.sh" "$DIR" >&2
 
 hooks=$(git -C "$DIR" rev-parse --path-format=absolute --git-path hooks)
-if [ ! -x "$hooks/pre-push" ]; then
-  say "push 前のフックが ${hooks}/pre-push に無い（husky の prepare が走っていない）。中で \`pnpm install\` をやり直す"
+if [ ! -x "$hooks/pre-commit" ]; then
+  say "コミット前のフックが ${hooks}/pre-commit に無い（husky の prepare が走っていない）。中で \`pnpm install\` をやり直す"
   exit 1
 fi
 

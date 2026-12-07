@@ -90,7 +90,7 @@ wt_parse_name() {
   printf '%s|%s|%s|%s\n' "${kind:-?}" "$number" "$slug" "$number-$slug"
 }
 
-# cwd がその worktree の中にあるプロセス（テストの実行中・push の品質ゲート・dev サーバー・開いたままの
+# cwd がその worktree の中にあるプロセス（テストの実行中・手動の品質ゲート・dev サーバー・開いたままの
 # セッションやターミナル）。消す側はこれが空でなければ消さない。
 wt_busy_pids() {
   local path="$1" me="${2:-$$}"

@@ -11,4 +11,4 @@
 - [db.md](db.md): スキーマを変えるとき、DB へ書く処理を足すとき、手元の D1 を作り直すとき
 - [testing.md](testing.md): テストを書くとき、テストの層や品質ゲートの工程・型と lint で落とす書き方を足す・変えるとき
 - [browser.md](browser.md): ブラウザ（Playwright MCP）で画面を確かめる仕組みを直すとき、道具の癖（サイズ・自動操作で再現しないもの・プロファイル）を確かめるとき
-- [worktree.md](worktree.md): worktree を作る・消す・片づかないとき、重い工程の順番待ちや push 前のゲートの記録を確かめる・直すとき
+- [worktree.md](worktree.md): worktree を作る・消す・片づかないとき、重い工程の順番待ちを確かめるとき

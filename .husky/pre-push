@@ -1,3 +1,0 @@
-# push の前に CI と同じ品質ゲートを回す（中身は scripts/gate.sh）。husky は sh で呼ぶので bash を明示する。
-# リモート名と URL・標準入力（送る ref の一覧）をそのまま渡す（通過済みのコミットならゲートを回し直さない）。
-bash scripts/gate.sh --hook "$@"
