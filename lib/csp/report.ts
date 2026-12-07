@@ -79,16 +79,8 @@ export function routeShape(pathname: string): string {
   return ROUTES.find(([re]) => re.test(pathname))?.[1] ?? OTHER;
 }
 
-function parseUrl(raw: string): URL | null {
-  try {
-    return new URL(raw);
-  } catch {
-    return null;
-  }
-}
-
 function isExtension(raw: string): boolean {
-  const url = parseUrl(raw);
+  const url = URL.parse(raw);
   return url !== null && EXTENSION_SCHEMES.has(url.protocol);
 }
 
@@ -102,7 +94,7 @@ function directiveOf(effective: unknown, violated: unknown): string | null {
 function blockedOf(raw: unknown): string {
   if (typeof raw !== "string") return OTHER;
   if (BLOCKED_KEYWORDS.has(raw)) return raw;
-  const url = parseUrl(raw);
+  const url = URL.parse(raw);
   if (url === null) return OTHER;
   if (url.protocol === "data:") return "data";
   if (url.protocol === "blob:") return "blob";
@@ -112,7 +104,7 @@ function blockedOf(raw: unknown): string {
 /** 自オリジンの URL なら経路の形、そうでなければ null。 */
 function ownRoute(raw: unknown, origin: string): string | null {
   if (typeof raw !== "string") return null;
-  const url = parseUrl(raw);
+  const url = URL.parse(raw);
   return url !== null && url.origin === origin ? routeShape(url.pathname) : null;
 }
 
