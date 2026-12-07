@@ -54,7 +54,7 @@
     "dev": "vite dev",
     "build": "bash scripts/with-lock.sh vite build",
     "start": "vite preview",
-    "deploy": "vinext-cloudflare deploy",
+    "deploy": "node --env-file-if-exists=.env scripts/deploy-account.ts && vinext-cloudflare deploy",
     "typecheck": "bash scripts/with-lock.sh sh -c 'vinext typegen >/dev/null && cf workers types --quiet >/dev/null && tsc --noEmit'",
     "lint": "bash scripts/with-lock.sh eslint --max-warnings 0 --cache-location node_modules/.cache/eslint/ .",
     "format": "prettier --write .",

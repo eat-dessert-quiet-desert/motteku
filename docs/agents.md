@@ -52,4 +52,4 @@ Stop のフックは `stop.ts`（いまは Playwright のブラウザの閉じ�
 
 - Codex で、このリポジトリの hook を信頼する（Codex の `/hooks`）。`.codex/hooks.json` を変えない限り1回でよい。
 - PR のレビューとマージ（いまは人が Squash and merge を押す）。
-- デプロイと、本番の秘密の値の登録。
+- デプロイと、本番の秘密の値の登録。デプロイの前に、`.env.example` を写した `.env` にデプロイ先のアカウント ID を書く（無いと `pnpm run deploy` が止まる。手元のログインでそのアカウントを使えなければ `cf` が止まる）。

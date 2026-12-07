@@ -18,7 +18,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       // 持ち寄り表の DB。マイグレーションは migrations/（drizzle-kit が書き、`cf d1 migrations apply` が当てる。docs/db.md）。
       // `cf d1 migrations apply` は id でしか宛先を受けず、手元の D1 もこの id で置き場が決まる。いまの値は手元用で、
-      // 本番の D1 を作ったら（#19）その id に置き換える。
+      // どのアカウントの D1 でもない。本番の D1 の id はコミットせず、渡し方は #19 で決める。
       DB: bindings.d1({ name: "motteku", id: D1_ID }),
     },
   }),
