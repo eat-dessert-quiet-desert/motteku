@@ -42,14 +42,14 @@ ruleset `main` で持つ（旧来のブランチ保護のルールは置かな�
 
 public リポジトリで無料のものは全部入れている。
 
-| 項目                             | 値                                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Dependabot alerts                | 有効                                                                                                     |
-| Dependabot security updates      | 有効（PR は `main` 向け）                                                                                |
-| Dependabot version updates       | npm は週1回（minor と patch は1本にまとめ、major は依存ごと）、actions は月1回。`.github/dependabot.yml` |
-| Code scanning（CodeQL）          | 既定の設定（default setup）                                                                              |
-| Secret scanning・push protection | 有効（public の既定）                                                                                    |
-| 脆弱性の非公開報告               | 有効                                                                                                     |
+| 項目                             | 値                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| Dependabot alerts                | 有効                                                                                  |
+| Dependabot security updates      | 有効（PR は `main` 向け）                                                             |
+| Dependabot version updates       | npm は週1回（major も含めて1本にまとめる）、actions は月1回。`.github/dependabot.yml` |
+| Code scanning（CodeQL）          | 既定の設定（default setup）                                                           |
+| Secret scanning・push protection | 有効（public の既定）                                                                 |
+| 脆弱性の非公開報告               | 有効                                                                                  |
 
 ## ラベル
 
