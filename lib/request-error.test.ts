@@ -33,12 +33,6 @@ describe("requestErrorLine", () => {
     expect(errors.map((e) => e.stack !== undefined)).toEqual([true, false]);
   });
 
-  it("循環する cause でも止まる", () => {
-    const e = new Error("loop");
-    e.cause = e;
-    expect((parsed(requestErrorLine(e, "GET", context)).errors as unknown[]).length).toBe(5);
-  });
-
   it("Error でない値も書く", () => {
     expect(parsed(requestErrorLine("oops", "GET", context)).errors).toEqual([{ name: "string", message: "oops" }]);
   });

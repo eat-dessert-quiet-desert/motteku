@@ -4,6 +4,7 @@
  * 実際のパス（`request.path`）は受け取らない。共有リンクの値はパスに入り、DB にはハッシュしか置いていないので、
  * ログに書くとリンクを持たない人（ログを読める運営者）が表を開けてしまう。経路の形（`/o/[token]`）だけを書く。
  */
+import { errorChain } from "./error-chain.ts";
 
 /** vinext が `onRequestError` の第3引数に渡すもののうち、記録に使う分。 */
 export interface RequestErrorContext {
@@ -12,7 +13,6 @@ export interface RequestErrorContext {
   readonly renderSource?: string | undefined;
 }
 
-const MAX_CAUSES = 5;
 const MAX_STACK = 4000;
 
 interface ErrorPart {
@@ -33,20 +33,6 @@ function partOf(e: unknown, withStack: boolean): ErrorPart {
   };
 }
 
-/**
- * drizzle は D1 の例外を `cause` に包んで投げ直すので、元の文言まで辿って残す。
- * スタックは一番外の分だけ（包み直した例外のスタックはほぼ同じ行の繰り返しになる）。
- */
-function chainOf(e: unknown): ErrorPart[] {
-  const out: ErrorPart[] = [partOf(e, true)];
-  let cur: unknown = e instanceof Error ? e.cause : undefined;
-  while (cur !== undefined && out.length < MAX_CAUSES) {
-    out.push(partOf(cur, false));
-    cur = cur instanceof Error ? cur.cause : undefined;
-  }
-  return out;
-}
-
 export function requestErrorLine(error: unknown, method: string, context: RequestErrorContext): string {
   return JSON.stringify({
     event: "request_error",
@@ -54,6 +40,7 @@ export function requestErrorLine(error: unknown, method: string, context: Reques
     routePath: context.routePath,
     routeType: context.routeType,
     ...(context.renderSource === undefined ? {} : { renderSource: context.renderSource }),
-    errors: chainOf(error),
+    // 元の文言（D1 の例外）まで残す。スタックは一番外の分だけ（包み直した例外のスタックはほぼ同じ行の繰り返し）。
+    errors: errorChain(error).map((e, i) => partOf(e, i === 0)),
   });
 }
