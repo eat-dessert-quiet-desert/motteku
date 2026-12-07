@@ -37,7 +37,7 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 ## ブランチと PR
 
 - GitHub Flow。ブランチは `main` から `<種類>/<番号>-<名前>`（種類は `feat`・`fix`・`chore`・`docs`・`refactor`・`test`）で切り、PR で `main` へ squash で入れる。
-- PR は skill `pr` で出す（push 前に品質ゲート `pnpm gate`）。
+- 変更は指示を待たずコミット。skill `pr` で push 前の `pnpm gate`、PR 作成、CI 確認まで行う。
 - いまはマージを人が押す。エージェントは PR の URL を渡して止まる。
 - コミットメッセージ・PR・issue は日本語で書く。
 

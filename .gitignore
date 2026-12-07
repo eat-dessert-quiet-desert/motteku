@@ -10,7 +10,11 @@ next-env.d.ts
 .vinext/
 .cloudflare/
 
-# 個人のメモと使い捨てのスクリプト（コミットしない）
+# 個人メモ専用。空のフォルダを用意するため .gitkeep だけ追跡する
+/personal-memos/*
+!/personal-memos/.gitkeep
+
+# 作業ログや使い捨てのスクリプト
 /scratch/
 
 # 型検査のキャッシュ（tsconfig の incremental）
