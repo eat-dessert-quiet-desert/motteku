@@ -6,7 +6,7 @@
  * 何も当たらないまま成功で終わると、dev サーバーが空の DB で立ち上がり、表が無いという例外まで気づけないため。
  */
 import { execFileSync } from "node:child_process";
-import { D1_ID } from "../../cloudflare.config.ts";
+import { LOCAL_D1_ID } from "../../cloudflare.config.ts";
 import { REPO_ROOT, sourceFiles } from "../../lib/testing/sources.ts";
 
 const MIGRATIONS_DIR = "migrations";
@@ -31,7 +31,7 @@ export function judge(
 }
 
 function cf(args: readonly string[]): unknown {
-  const out = execFileSync("pnpm", ["-s", "exec", "cf", "d1", "migrations", ...args, D1_ID, "--local"], {
+  const out = execFileSync("pnpm", ["-s", "exec", "cf", "d1", "migrations", ...args, LOCAL_D1_ID, "--local"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],

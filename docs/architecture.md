@@ -42,7 +42,8 @@
 | 画面の部品（フォーム・送信・見出し・アイコン）           | `components/` の直下（`.claude/rules/ui.md`）                                              | ある。確認は使う段で作る |
 | 画面の URL                                               | `lib/href.ts`                                                                              | ある                     |
 | 応答のヘッダ（セキュリティ・キャッシュ・検索に載せるか） | `next.config.ts` の `headers()`（どのパスに何が付くかは `tests/security-headers.test.ts`） | ある                     |
-| 環境の定義（Workers と D1 の束縛）                       | `cloudflare.config.ts`                                                                     | ある                     |
+| 環境の定義（Workers と D1 の束縛・環境の一覧と選び方）   | `cloudflare.config.ts`（`ENVIRONMENTS`。使い方は `docs/deploy.md`）                        | ある                     |
+| 例外の記録                                               | `instrumentation.ts` の `onRequestError` → `lib/request-error.ts`                          | ある                     |
 | JSON の読み取り（`any` に落とさない）                    | `lib/json.ts`                                                                              | ある                     |
 | フォームの値の読み取り（上限・NUL の除去）               | `lib/forms.ts`                                                                             | ある                     |
 | スクリプトの引数                                         | `scripts/lib/args.ts`                                                                      | ある                     |

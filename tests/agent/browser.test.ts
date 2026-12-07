@@ -226,7 +226,10 @@ describe("閉じ忘れの判定", () => {
 
 describe("本番の判定", () => {
   it("Worker の名前は cloudflare.config.ts と同じ", () => {
-    expect(JSON.stringify(cloudflareConfig)).toContain(`"name":"${WORKER_NAME}"`);
+    // 設定は mode で環境を選ぶ関数。本番の評価は .env の値を要るので、手元の評価で名前を見る（名前は環境で変えない）。
+    expect(JSON.stringify(cloudflareConfig({ mode: undefined, isPreview: false }))).toContain(
+      `"name":"${WORKER_NAME}"`,
+    );
   });
 
   it("本番の形だけに当たり、プレビュー・手元・別の Worker は通す", () => {
