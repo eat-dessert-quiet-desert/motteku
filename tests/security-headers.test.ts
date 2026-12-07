@@ -1,13 +1,18 @@
 /**
  * どのパスにどのヘッダが付くかを固定する（next.config.ts の `headers()`。仕様 auth-security の AS18）。
  *
- * パスへの当て方は vinext 自身の照合（`matchHeaders`）に任せ、ここで正規表現を書き直さない。
+ * パスへの当て方は vinext 自身の照合（`matchHeaders`・proxy の `matchesMiddleware`）に任せ、ここで正規表現を書き直さない。
+ * 画面の CSP は proxy.ts が付けるので、CSP だけは「proxy が通るか」と合わせて1本かを見る。
  * 見本のパスは app/ のページとルートから作るので、画面を足すと自動で見本に入る。
  */
 import { matchHeaders } from "vinext/config/config-matchers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { matchesMiddleware } from "../node_modules/vinext/dist/server/middleware-matcher.js";
 import nextConfig from "../next.config.ts";
 import { sourceFiles } from "../lib/testing/sources.ts";
+
+vi.mock("next/server", () => import("vinext/shims/server"));
+const { config: proxyConfig } = await import("../proxy.ts");
 
 /** 動的な区画に入れる値。幹事用・参加用リンクの値と同じ形（base64url の22文字）。 */
 const SAMPLE_TOKEN = "AAAAAAAAAAAAAAAAAAAAAA";
@@ -33,7 +38,10 @@ const SECURITY = {
   "referrer-policy": "no-referrer",
   "strict-transport-security": "max-age=63072000; includeSubDomains",
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
-  "content-security-policy": "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+};
+const FIXED_CSP = {
+  "content-security-policy":
+    "default-src 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
 };
 const NO_STORE = { "cache-control": "no-store, must-revalidate" };
 const NOINDEX = { "x-robots-tag": "noindex, nofollow" };
@@ -59,6 +67,7 @@ function headersFor(pathname: string): Record<string, string | string[]> {
 
 describe("セキュリティヘッダ", () => {
   it("見本のパスが空振りしていない（幹事のページと API を含む）", () => {
+    expect(PATHS).toContain("/api/csp-report");
     expect(PATHS).toContain("/");
     expect(PATHS).toContain(`/o/${SAMPLE_TOKEN}`);
     expect(PATHS.some((p) => p.startsWith("/api/"))).toBe(true);
@@ -78,6 +87,17 @@ describe("セキュリティヘッダ", () => {
 
   it("トップは noindex を付けない（検索に載せる作りは #20）", () => {
     expect(headersFor("/")).not.toHaveProperty("x-robots-tag");
+  });
+
+  it.each([...PATHS, "/api", STATIC_ASSET])("%s に届く CSP は1本だけ（proxy か next.config.ts のどちらか）", (path) => {
+    const byProxy = matchesMiddleware(path, proxyConfig.matcher);
+    const fixed = headersFor(path)["content-security-policy"];
+    // 画面に固定の CSP を重ねると、vinext が nonce の無い方を読んで nonce を1本も付けない（lib/csp/policy.ts）。
+    expect({ byProxy, fixed }, "proxy.ts の matcher と next.config.ts の固定の CSP の source を補集合にする").toEqual(
+      path === "/api" || path.startsWith("/api/") || path === STATIC_ASSET
+        ? { byProxy: false, fixed: FIXED_CSP["content-security-policy"] }
+        : { byProxy: true, fixed: undefined },
+    );
   });
 
   it("ビルド成果物は no-store にしない（ファイル名にハッシュが入り、長く置いてよい）", () => {
