@@ -3,7 +3,7 @@
  *
  * **このリポジトリ自身には当てない。** 毎回、一時ディレクトリに origin（bare）と本体のクローンを作り、cwd をそこに置く
  * （判定を間違えたスクリプトが、テストを走らせている worktree を消しうる）。GitHub には繋がない。
- * `pnpm` は husky の代わりに `.husky/_/pre-push` を作るだけの偽物、`gh` は PR の一覧を返すだけの偽物を PATH に差し込む。
+ * `pnpm` は husky の代わりに `.husky/_/pre-commit` を作るだけの偽物、`gh` は PR の一覧を返すだけの偽物を PATH に差し込む。
  * ロックの置き場（TMPDIR）も一時ディレクトリにして、手元で走っている本物のゲートと取り合わない。
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -40,7 +40,7 @@ writeFileSync(
     '[ "$1" = install ] || exit 0',
     '[ -z "${NO_HOOKS:-}" ] || exit 0',
     "mkdir -p .husky/_ && echo '*' > .husky/_/.gitignore",
-    "printf '#!/bin/sh\\n' > .husky/_/pre-push && chmod +x .husky/_/pre-push",
+    "printf '#!/bin/sh\\n' > .husky/_/pre-commit && chmod +x .husky/_/pre-commit",
     "",
   ].join("\n"),
 );
@@ -216,12 +216,12 @@ describe("作る（create.sh・setup.sh）", { timeout: 15_000 }, () => {
     expect(git(r.stdout.trim(), "branch", "--show-current")).toBe("fix/14-bug");
   });
 
-  it("push 前のフックが用意されなければ、失敗で終わる", () => {
+  it("コミット前のフックが用意されなければ、失敗で終わる", () => {
     const { main } = repo();
     const r = wt("create.sh", main, ["chore-15-trial"], { env: { NO_HOOKS: "1" } });
     expect(r.status).not.toBe(0);
     expect(r.stdout).toBe("");
-    expect(r.stderr).toContain("push 前のフック");
+    expect(r.stderr).toContain("コミット前のフック");
   });
 });
 

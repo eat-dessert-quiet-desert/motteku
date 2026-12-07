@@ -1,6 +1,6 @@
 ---
 name: pr
-description: PR を出すときの台本。実装を終えて「PR を出して」と頼まれたら、または自分で PR を作る前に必ず使う。品質ゲート → push → PR → CI → issue へのコメントまで。マージは人
+description: PR を出すときの台本。実装を終えて「PR を出して」と頼まれたら、または自分で PR を作る前に必ず使う。push → PR → CI → issue へのコメントまで。マージは人
 argument-hint: <issue 番号（省略時はブランチ名から取る）>
 ---
 
@@ -31,18 +31,15 @@ git diff origin/main...HEAD -U0 -- '*.ts' '*.tsx' | grep -E '^\+(export )?(async
 `lib/` 直下か `components/` 直下にドメインを読まない新しい関数が出たときだけ、比べる先と観点を渡して別の文脈に見させる（skill `delegate`。自分の結論は渡さない）。観点と費用は `docs/design-memo.md`。
 調べて結論を出した分野は、台帳に1行足す。
 
-## 4. ゲートを回してから push する
+## 4. 作業ブランチを push する
 
 最新の `main` と食い違っていれば、先に `git rebase origin/main` する。未コミットの変更を残さない。
 
 ```bash
-pnpm gate
 git push -u origin HEAD
 git ls-remote origin "refs/heads/$(git branch --show-current)"   # HEAD と同じ SHA か
 ```
 
-`pnpm gate` は通過したコミットを記録し、push 前のフックはそれを見てすぐ返す（フックの中で長く待つと SSH が切られ、push が届かないため）。
-ゲートが落ちたら、出たログを読んで直し、コミットしてから回し直す。push のフックで落ちて「もう一度 push すれば記録ですぐ通る」と出たら、そのまま push し直す。
 `ls-remote` の SHA が `git rev-parse HEAD` と違えば、push が届いていない。push し直す。
 
 ## 5. PR を作る
