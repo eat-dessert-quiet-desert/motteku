@@ -36,6 +36,7 @@
 | ページと書き込みの入口、止まる理由、書き込みの結果の型   | `lib/access/`（結果の型は `action-state.ts`）                                                           | ある                     |
 | 区分値の許可値                                           | `lib/db/values.ts`（判定は型ガード `isAllowed`）                                                        | ある                     |
 | リンクの値（推測できない値）の生成とハッシュ             | `lib/access/link-token.ts`                                                                              | ある                     |
+| 参加者の値を持たせる Cookie（名前・範囲・期限）          | `lib/access/participant-key.ts`（読むのは入口の `sheet-entry.ts`）                                      | ある                     |
 | DB への接続                                              | `lib/db/`（`docs/db.md`）                                                                               | ある                     |
 | 画面が古いことの検知（楽観ロックの版を進める）           | `lib/db/revision.ts` の `saveIfUnchanged`（外での UPDATE は `tests/db-writes.test.ts`）                 | ある                     |
 | 1行だけを取る読み取り                                    | `lib/<ドメイン>/queries.ts` の名前つきの関数（置き場と1行に決まる条件は `tests/db-single-row.test.ts`） | ある                     |

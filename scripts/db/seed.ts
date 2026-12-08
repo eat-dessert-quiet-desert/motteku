@@ -3,20 +3,19 @@
  *
  * - 本体は `runSeed(db)`。scripts/db/seed.db.test.ts も同じ関数を流し、制約が許す形の端（scripts/db/seed-shapes.ts）を数える
  * - 入口が開くのは作業場所の手元の D1 だけ。Miniflare は Cloudflare の資源に繋がないので、本番へは流れない（本番へ seed は流さない）
- * - 書き込みはアプリの書き込み口（insertSheet・setRequired・setClaim・recordCspViolations）を通し、アプリが作らない行を作らない。
- *   参加者を作る口はまだ無い（#40）ので、そこだけ直に書く
+ * - 書き込みはアプリの書き込み口（insertSheet・insertParticipant・setRequired・setClaim・recordCspViolations）を通し、
+ *   アプリが作らない行を作らない
  * - 流すたびに表を足す（消さない）。幹事用リンクの値は DB に残らないので、ここで出すパスから開く
  */
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { LOCAL_D1_ID } from "../../cloudflare.config.ts";
-import { hashLinkToken, newLinkToken } from "../../lib/access/link-token.ts";
 import { findSheetIdByOrganizerToken } from "../../lib/access/sheet-lookup.ts";
 import { recordCspViolations } from "../../lib/csp/store.ts";
 import { setClaim, setRequired } from "../../lib/db/claims.ts";
 import { connect, type Db } from "../../lib/db/client.ts";
-import { participants } from "../../lib/db/schema.ts";
 import { organizerPath, participantPath } from "../../lib/href.ts";
 import { insertSheet } from "../../lib/sheets/create.ts";
+import { insertParticipant } from "../../lib/sheets/join.ts";
 import { organizerView, type OrganizerView } from "../../lib/sheets/queries.ts";
 import type { SheetInput } from "../../lib/sheets/input.ts";
 import { REPO_ROOT, sourceFiles } from "../../lib/testing/sources.ts";
@@ -39,13 +38,9 @@ async function createSheet(db: Db, input: SheetInput) {
   if (sheetId === null || view === null) throw new Error(`作った表が読めない: ${input.title}`);
   const reload = async (): Promise<readonly Item[]> => (await organizerView(db, sheetId))?.items ?? [];
   const join = async (displayName: string) => {
-    const keyHash = await hashLinkToken(newLinkToken());
-    const [row] = await db
-      .insert(participants)
-      .values({ sheetId, displayName, keyHash })
-      .returning({ id: participants.id });
-    if (row === undefined) throw new Error(`参加者を作れない: ${displayName}`);
-    return row.id;
+    const joined = await insertParticipant(db, { sheetId, displayName });
+    if (joined === null) throw new Error(`参加者を作れない: ${displayName}`);
+    return joined.id;
   };
   const seeded: SeededSheet = {
     title: view.title,

@@ -13,6 +13,7 @@ paths:
 | フォーム・送信ボタン               | `Form`・`SubmitButton`                       |
 | ボタンの行・入力欄とボタンのクラス | `ActionRow`・`fieldClass()`・`buttonClass()` |
 | 見出し（アイコン必須）             | `Heading`                                    |
+| 数の増減（− / ＋）                 | `Stepper`                                    |
 | アイコン                           | `Icon`（意味の名前は `components/icons.ts`） |
 | 残してよい説明                     | `Note`（`why` は4種）                        |
 | 画面の URL                         | `lib/href.ts`                                |

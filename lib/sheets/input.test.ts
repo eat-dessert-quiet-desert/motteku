@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ITEMS, readSheetForm, SHEET_FIELDS } from "./input.ts";
+import { CLAIM_FIELDS, MAX_ITEMS, readClaimForm, readSheetForm, SHEET_FIELDS } from "./input.ts";
 
 function form(title: string, rows: [string, string][], count = rows.length): FormData {
   const fd = new FormData();
@@ -40,5 +40,51 @@ describe("readSheetForm", () => {
   it("行数は上限で切る（細工した行数でループを回させない）", () => {
     const rows = Array.from({ length: MAX_ITEMS + 5 }, (_, i): [string, string] => [`品${i}`, "1"]);
     expect(readSheetForm(form("BBQ", rows, 1e9))?.items).toHaveLength(MAX_ITEMS);
+  });
+});
+
+function claimForm(rows: [string, string, string][], count = rows.length): FormData {
+  const fd = new FormData();
+  fd.set(CLAIM_FIELDS.token, "t");
+  fd.set(CLAIM_FIELDS.displayName, " 山田太郎 ");
+  fd.set(CLAIM_FIELDS.rows, String(count));
+  rows.forEach(([id, revision, quantity], i) => {
+    fd.set(CLAIM_FIELDS.itemId(i), id);
+    fd.set(CLAIM_FIELDS.itemRevision(i), revision);
+    fd.set(CLAIM_FIELDS.itemQuantity(i), quantity);
+  });
+  return fd;
+}
+
+describe("readClaimForm", () => {
+  it("表示名と、品目ごとの版と数を読む（0 は引き受けない行として残す）", () => {
+    expect(
+      readClaimForm(
+        claimForm([
+          ["a", "1", "2"],
+          ["b", "3", "0"],
+        ]),
+      ),
+    ).toEqual({
+      token: "t",
+      displayName: "山田太郎",
+      rows: [
+        { itemId: "a", itemRevision: 1, quantity: 2 },
+        { itemId: "b", itemRevision: 3, quantity: 0 },
+      ],
+    });
+  });
+
+  it("品目が無い・版や数が範囲外なら読めない", () => {
+    expect(readClaimForm(claimForm([]))).toBeNull();
+    expect(readClaimForm(claimForm([["", "1", "1"]]))).toBeNull();
+    for (const bad of ["-1", "1.5", "1000", "x", "", "1e2"])
+      expect(readClaimForm(claimForm([["a", "1", bad]]))).toBeNull();
+    for (const bad of ["0", "-1", "1.5", "x", ""]) expect(readClaimForm(claimForm([["a", bad, "1"]]))).toBeNull();
+  });
+
+  it("行数は上限で切る", () => {
+    const rows = Array.from({ length: MAX_ITEMS + 5 }, (_, i): [string, string, string] => [`i${i}`, "1", "1"]);
+    expect(readClaimForm(claimForm(rows, 1e9))?.rows).toHaveLength(MAX_ITEMS);
   });
 });
