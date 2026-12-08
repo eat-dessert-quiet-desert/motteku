@@ -163,6 +163,7 @@ describe("まとめて決める（saveClaims）", () => {
         changes: [{ ...change(item, quantity), expectedMine }],
       });
     expect(await save(0, 1)).toEqual([true]);
+    expect(await save(0, 1)).toEqual([true]); // 初回の応答だけ失って同じフォームを再送
     expect(await save(1, 2)).toEqual([true]);
     expect(await save(1, 3)).toEqual([false]);
     expect(await save(1, 0)).toEqual([false]);

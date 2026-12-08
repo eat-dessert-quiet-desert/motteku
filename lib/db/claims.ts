@@ -44,6 +44,7 @@ function claimWrite(db: Db, input: ClaimInput, now: number, expectedMine?: numbe
     .select({ total: sql`coalesce(sum(${claims.quantity}), 0)` })
     .from(claims)
     .where(and(eq(claims.itemId, itemId), ne(claims.participantId, participantId)));
+  // 応答だけ失った再送は、すでに希望数なら成立。他のタブが違う数を保存していれば断る。
   const own = db
     .select({ quantity: claims.quantity })
     .from(claims)
@@ -65,7 +66,7 @@ function claimWrite(db: Db, input: ClaimInput, now: number, expectedMine?: numbe
         .where(
           and(
             eq(items.id, itemId),
-            expectedMine === undefined ? undefined : sql`coalesce((${own}),0) = ${expectedMine}`,
+            expectedMine === undefined ? undefined : sql`coalesce((${own}), 0) in (${expectedMine}, ${quantity})`,
             eq(items.revision, itemRevision),
             eq(participants.id, participantId),
             sql`${items.required} >= ${quantity} + (${othersTotal})`,

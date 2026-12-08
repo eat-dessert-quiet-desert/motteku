@@ -5,6 +5,7 @@ import { userEvent } from "vitest/browser";
 import { failure, success, type ActionState } from "../lib/access/action-state.ts";
 import { SUBMIT_FAILED } from "../lib/copy/errors.ts";
 import { render } from "../lib/testing/render.tsx";
+import { ItemRows } from "./sheets/ItemRows.tsx";
 import { Form } from "./Form.tsx";
 import { SubmitButton } from "./SubmitButton.tsx";
 import { Toaster } from "./Toaster.tsx";
@@ -73,6 +74,31 @@ describe("Form と SubmitButton", () => {
     pending.resolve(failure("再入力"));
     await vi.waitFor(() => expect(button(c).disabled).toBe(false));
     expect(field(c).value).toBe("B");
+  });
+
+  it("送信中に行を削除しても残った品目に別行の下書きを戻さない", async () => {
+    const pending = Promise.withResolvers<ActionState>();
+    const c = await render(
+      <Form action={() => pending.promise}>
+        <ItemRows />
+        <SubmitButton icon="submit">作る</SubmitButton>
+      </Form>,
+    );
+    const get = (selector: string) => {
+      const el = c.querySelector<HTMLInputElement | HTMLButtonElement>(selector);
+      if (!el) throw new Error("操作欄がない");
+      return el;
+    };
+    await userEvent.fill(get('[name="item-0-name"]'), "紙皿");
+    await userEvent.click(get("button[type=submit]"));
+    await userEvent.click(get("fieldset > button"));
+    await userEvent.fill(get('[name="item-1-name"]'), "氷を訂正");
+    await userEvent.click(get('button[aria-label="品目1を取り除く"]'));
+    await userEvent.click(get('button[aria-label="品目1の削除を確定"]'));
+    pending.resolve(failure("再入力"));
+    await vi.waitFor(() => expect(button(c).disabled).toBe(false));
+    expect(get('[name="item-0-name"]').value).toBe("氷を訂正");
+    expect(c.querySelector('[name="item-1-name"]')).toBeNull();
   });
 
   it("連打しても送られるのは1回で、終わると押したボタンへフォーカスが戻る", async () => {

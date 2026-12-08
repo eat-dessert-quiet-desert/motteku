@@ -291,6 +291,26 @@ describe("マージ済みの片づけ（prune.sh）", { timeout: 15_000 }, () =>
     expect(r.stderr).toContain(`git branch chore/30-a ${oid}`);
   });
 
+  it("lsof が無い環境では一覧の取得に失敗する", () => {
+    const { main, dir } = repo();
+    const bin = join(dir, "tools");
+    mkdirSync(bin);
+    const result = sh(main, [
+      "-c",
+      `
+      . "$1"
+      for tool in awk sort; do ln -s "$(command -v "$tool")" "$2/$tool"; done
+      PATH="$2"
+      set -o pipefail
+      wt_busy_pids "$PWD" "$$"
+    `,
+      "sh",
+      join(SCRIPTS, "lib.sh"),
+      bin,
+    ]);
+    expect(result.status).not.toBe(0);
+  });
+
   it.each([127, 2])("プロセス列挙が終了値 %i なら両方の削除口が作業場所とブランチを保つ", (code) => {
     const { main, dir } = repo();
     const branch = "fix/109-check";

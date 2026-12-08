@@ -38,7 +38,7 @@ Workers Free の HTTP リクエストは CPU 10 ms が上限。実行環境に�
 ### 例外の記録
 
 - 例外は `instrumentation.ts` の `onRequestError` が1行の JSON（`"event":"request_error"`）で書き、Workers Logs に残る（`observability.enabled`）。ダッシュボードの Workers → `motteku` → Observability で `request_error` を引ける。
-- 共有リンクの値は URL のパスに入る。DB にはハッシュしか置いていないので、ログにも値を残さない。アプリの例外ログには許可した経路・HTTP メソッド・処理種別・分類（`db_conflict` または `request_failed`）を記録し、未知の経路・メソッド・種別は `other` にまとめる。リクエストごとの記録（invocation logs）は切ってある。Observability の一覧に `/o/` の後ろの値が出ていないことを確かめる。
+- 幹事用リンクと参加用リンクの値は URL のパスに入るため、両方ともログから除く。アプリの例外ログには許可した経路・HTTP メソッド・処理種別・分類（`db_conflict` または `request_failed`）を記録し、未知の経路・メソッド・種別は `other` にまとめる。リクエストごとの記録（invocation logs）は切ってある。Observability の一覧に `/o/` の後ろの値が出ていないことを確かめる。
 
 ### 画面の CSP（nonce と違反の報告）
 

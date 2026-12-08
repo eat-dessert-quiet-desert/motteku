@@ -30,6 +30,9 @@ function LinkAction(props: LinkProps) {
         if (error instanceof DOMException && error.name === "AbortError") return;
       }
     }
+    await copy();
+  }
+  async function copy() {
     try {
       await navigator.clipboard.writeText(url);
       setResult("copied");
@@ -54,7 +57,13 @@ function LinkAction(props: LinkProps) {
         {label}
         {shareable ? "を配る" : "をコピー"}
       </button>
-      <span role="status" className="text-sm font-bold empty:hidden">
+      {shareable && (
+        <button type="button" onClick={() => void copy()} className={buttonClass("secondary")}>
+          <Icon name="copy" />
+          {label}をコピー
+        </button>
+      )}
+      <span role="status" className="text-sm font-bold empty:sr-only">
         {result === "copied" && label + "をコピー済み"}
         {result === "manual" && label + "を手動でコピー"}
         {result === "shared" && label + "を共有済み"}

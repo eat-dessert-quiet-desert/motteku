@@ -21,7 +21,7 @@ export async function createSheet(formData: FormData): Promise<ActionState> {
   const input = readSheetForm(formData);
   if (input === null) return failure(INVALID_INPUT);
   const intent = formData.get(SHEET_FIELDS.intent);
-  if (typeof intent !== "string" || !LINK_TOKEN_PATTERN.test(intent)) return failure(INVALID_INPUT);
+  if (typeof intent !== "string" || !LINK_TOKEN_PATTERN.test(intent)) return failure(RELOAD_REQUIRED);
   try {
     const { organizerToken } = await insertSheet(db(), input, intent);
     redirect(organizerPath(organizerToken));
@@ -43,19 +43,17 @@ export async function claimItems(formData: FormData): Promise<ActionState> {
   const changes = input.rows.filter((r) => r.quantity !== r.expectedMine);
   const d = db();
   const page = participantPath(input.token);
-  let written: boolean[];
-  if (participant === null) {
+  let owner = participant;
+  let written: boolean[] | null = null;
+  if (owner === null) {
     if (!input.displayName || !changes.length || changes.some((r) => r.expectedMine !== 0))
       return failure(INVALID_INPUT);
-    const joined = await joinWithClaims(d, { sheetId, key, displayName: input.displayName, changes });
-    if (joined === null) {
-      // 同じ鍵の並行送信が先に参加したなら、その回答を開き直す。
-      if (await findParticipantByKey(d, sheetId, key)) redirect(page);
-      return failure(NAME_TAKEN);
-    }
-    written = joined;
-  } else {
-    written = await saveClaims(d, { participantId: participant.id, changes });
+    written = await joinWithClaims(d, { sheetId, key, displayName: input.displayName, changes });
+    if (written === null) owner = await findParticipantByKey(d, sheetId, key);
+  }
+  if (written === null) {
+    if (owner === null) return failure(NAME_TAKEN);
+    written = await saveClaims(d, { participantId: owner.id, changes });
   }
   if (written.every(Boolean)) redirect(page);
   revalidatePath(page);

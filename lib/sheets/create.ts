@@ -17,6 +17,7 @@ export async function insertSheet(
   input: SheetInput,
   intent = newLinkToken(),
 ): Promise<{ organizerToken: string }> {
+  if (input.items.length === 0) throw new RangeError("品目が必要です");
   const organizerToken = await organizerTokenFromIntent(intent);
   const organizerTokenHash = await hashLinkToken(organizerToken);
   // 主キーを作成時の入力の指紋にする。別フォームの同一入力は別の表になる。

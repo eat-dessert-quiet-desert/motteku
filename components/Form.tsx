@@ -41,6 +41,7 @@ export function Form({
   "aria-label"?: string;
 }) {
   const kept = useRef<KeptField[]>([]);
+  const submitted = useRef(new Map<KeptField["el"], KeptField["defaults"]>());
 
   const [state, formAction] = useActionState<ActionState | null, FormData>(async (_prev, formData) => {
     const result = await callAction(() => action(formData));
@@ -54,12 +55,28 @@ export function Form({
     if (state && !state.ok) restoreFields(kept.current);
   }, [state]);
 
+  const fields = (e: FormEvent<HTMLFormElement>) =>
+    snapshotFields(Array.from(e.currentTarget.elements, asField).filter((f) => f !== null));
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    submitted.current = new Map(fields(e).map(({ el, defaults }) => [el, defaults]));
+  };
   const beforeReset = (e: FormEvent<HTMLFormElement>) => {
-    kept.current = snapshotFields(Array.from(e.currentTarget.elements, asField).filter((f) => f !== null));
+    // React がサーバーの既定値も更新した欄は、keep-input の照合で新しい値を優先する。
+    kept.current = fields(e).map((field) => ({
+      ...field,
+      defaults: submitted.current.get(field.el) ?? field.defaults,
+    }));
   };
 
   return (
-    <form ref={ref} action={formAction} onReset={beforeReset} className={className} aria-label={ariaLabel}>
+    <form
+      ref={ref}
+      action={formAction}
+      onSubmit={onSubmit}
+      onReset={beforeReset}
+      className={className}
+      aria-label={ariaLabel}
+    >
       <FormResult value={state}>{children}</FormResult>
     </form>
   );

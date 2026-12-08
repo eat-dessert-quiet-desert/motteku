@@ -74,6 +74,7 @@ export interface ClaimFormInput {
 /** 読めなければ null（品目が1つも無い・版や数が範囲外）。 */
 export function readClaimForm(formData: FormData): ClaimFormInput | null {
   const rows: { itemId: string; itemRevision: number; expectedMine: number; quantity: number }[] = [];
+  const seen = new Set<string>();
   const count = getRowCount(formData, CLAIM_FIELDS.rows, MAX_ITEMS);
   for (let i = 0; i < count; i++) {
     const itemId = getStr(formData, CLAIM_FIELDS.itemId(i), { max: TEXT_LIMITS.short });
@@ -83,7 +84,8 @@ export function readClaimForm(formData: FormData): ClaimFormInput | null {
     const quantity = readDigits(getStr(formData, CLAIM_FIELDS.itemQuantity(i)));
     if (itemId === "" || itemRevision === null || itemRevision < 1) return null;
     if (quantity === null || quantity > REQUIRED_MAX) return null;
-    if (rows.some((row) => row.itemId === itemId)) return null;
+    if (seen.has(itemId)) return null;
+    seen.add(itemId);
     rows.push({ itemId, itemRevision, expectedMine, quantity });
   }
   if (rows.length === 0) return null;
