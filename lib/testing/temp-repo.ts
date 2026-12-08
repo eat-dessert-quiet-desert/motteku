@@ -18,22 +18,42 @@ export interface TempRepo {
   git(...args: string[]): string;
   /** 頂点からの相対パスにファイルを書く（親ディレクトリは作る）。 */
   put(rel: string, text: string): void;
+  /** 初期ファイルをコミットし、基準となる origin/main を同じコミットに置く。 */
+  commitBaseline(): void;
   /** リポジトリごと消す（`afterAll` で呼ぶ）。 */
   remove(): void;
+}
+
+/** テスト専用の名義・環境・打ち切りで git を実行する。 */
+export function gitIn(cwd: string, ...args: string[]): string {
+  return execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+    env: childEnv(),
+    encoding: "utf8",
+    timeout: CHILD_TIMEOUT_MS,
+  }).trim();
+}
+
+/** 一時ディレクトリの指定の場所に main を持つリポジトリを作る。 */
+export function initRepo(dir: string, options: { bare?: boolean } = {}): void {
+  mkdirSync(dir, { recursive: true });
+  gitIn(dir, "init", "-q", "-b", "main", ...(options.bare ? ["--bare"] : []));
 }
 
 /** `main` ブランチだけの空のリポジトリを一時ディレクトリに作る。 */
 export function tempRepo(prefix: string): TempRepo {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
-  const run = (args: string[]) =>
-    execFileSync("git", args, { env: childEnv(), encoding: "utf8", timeout: CHILD_TIMEOUT_MS }).trim();
-  run(["init", "-q", "-b", "main", dir]);
+  initRepo(dir);
   return {
     dir,
-    git: (...args) => run(["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]),
+    git: (...args) => gitIn(dir, ...args),
     put(rel, text) {
       mkdirSync(dirname(join(dir, rel)), { recursive: true });
       writeFileSync(join(dir, rel), text);
+    },
+    commitBaseline() {
+      gitIn(dir, "add", ".");
+      gitIn(dir, "commit", "-q", "-m", "init");
+      gitIn(dir, "update-ref", "refs/remotes/origin/main", "main");
     },
     remove: () => rmSync(dir, { recursive: true, force: true }),
   };
