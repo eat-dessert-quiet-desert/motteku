@@ -48,7 +48,7 @@
 
 ## seed（手元の見本）
 
-- `pnpm db:seed` で手元の D1 に見本の表を足し、幹事と参加のパスを出す（`pnpm dev` で開く）。流すたびに足す。見本だけに戻すなら `pnpm db:reset`（作業場所の手元の D1 を消し、migrate と seed を流し直す。dev サーバーは立て直す）
+- `pnpm db:seed` で手元の D1 に見本の表を足し、幹事と参加のパスを出す（`pnpm dev` で開く）。流すたびに足す。見本だけに戻すなら `pnpm db:reset`（作業場所の手元の D1 を消し、migrate と seed を流し直す。dev サーバーは先に `pnpm dev:stop` で止め、後で立て直す）
 - 本体は `runSeed(db)`（`scripts/db/seed.ts`）。入口は手元の D1 しか開かず、本番へは流さない。書き込みはアプリの書き込み口を通し、アプリが作らない行を作らない
 - seed を流した使い捨ての D1 で「どの表にも行がある・NULL 可の列に NULL の行と値のある行がある・`checkOf` の許可値がどれも1行以上ある」を数える（`scripts/db/seed.db.test.ts`）。列や値を足して seed に無ければ落ちるので、seed に足すか、作れない理由（外部の実体が要る・書く口が無い）を `SHAPES_NOT_SEEDED` に書く
 - 本番で seed に無い形が原因の不具合が出たら、直す PR でその形を seed に足す

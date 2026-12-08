@@ -1,8 +1,8 @@
 /**
  * 保存まで押させる Stop フックを、settings.json と同じ入口（run.sh → stop.ts）で流す。判定の表は browser-unsaved.test.ts。
- * 持ち主の `claude` が見つからない（＝閉じ忘れの判定まで進まない）テストのプロセスからでも止まることも、ここで見る。
+ * 持ち主は子孫を持たないプロセスに固定する（閉じ忘れ・立てっぱなしの判定を混ぜない）。順番を見る1件だけ自分を持ち主にする。
  */
-import { spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,11 @@ import { CHILD_TIMEOUT_MS, childEnv } from "../../lib/testing/child-env.ts";
 import { ROOT } from "./helpers.ts";
 
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-unsaved-")));
-afterAll(() => rmSync(BASE, { recursive: true, force: true }));
+const started: ChildProcess[] = [];
+afterAll(() => {
+  for (const p of started) p.kill("SIGKILL");
+  rmSync(BASE, { recursive: true, force: true });
+});
 
 const prompt = (text: string) => ({ type: "user", message: { content: text } });
 const tool = (name: string, input: Record<string, unknown>) => ({
@@ -33,11 +37,15 @@ function transcript(entries: readonly unknown[], padding = 0): string {
   return path;
 }
 
+/** 持ち主の代わり（子孫を持たないプロセス）。並行するテストの偽のブラウザや、手元の本物を数えないため。 */
+const stranger = spawn("sleep", ["30"], { stdio: "ignore", env: childEnv() });
+started.push(stranger);
+
 function stop(path: string, extra: Record<string, unknown> = {}, env: Record<string, string> = {}): string {
   const r = spawnSync(join(ROOT, ".claude", "hooks", "run.sh"), ["stop.ts"], {
     input: JSON.stringify({ transcript_path: path, stop_hook_active: false, ...extra }),
     encoding: "utf8",
-    env: childEnv({ CLAUDE_PROJECT_DIR: ROOT, ...env }),
+    env: childEnv({ CLAUDE_PROJECT_DIR: ROOT, CLAUDE_BROWSER_OWNER_PID: String(stranger.pid), ...env }),
     timeout: CHILD_TIMEOUT_MS,
   });
   expect(r.status).toBe(0);
@@ -85,5 +93,21 @@ describe("保存まで押させる Stop フック（入口）", () => {
       { type: "assistant", message: { content: [{ type: "text", text: "了解" }] } },
     ]);
     expect(stop(t)).toBe("");
+  });
+
+  it("閉じ忘れのブラウザにも当たるときは、押し直しを先に並べて1回で言う", async () => {
+    // 偽のブラウザ（browser.shell.test.ts と同じ作り方。実際に付く名前のプロファイル）。
+    const profile = join(BASE, "ms-playwright-mcp", "mcp-chromium-headless-shell-deadbee");
+    const p = spawn(
+      process.execPath,
+      ["-e", "setTimeout(() => {}, 30_000)", "--", "--headless", `--user-data-dir=${profile}`],
+      { stdio: "ignore", env: childEnv() },
+    );
+    started.push(p);
+    await new Promise((resolve) => p.once("spawn", resolve));
+    const out = stop(transcript(cancelled), {}, { CLAUDE_BROWSER_OWNER_PID: String(process.pid) });
+    const { reason } = JSON.parse(out) as { reason: string };
+    expect(reason.indexOf("pnpm db:reset")).toBeGreaterThan(-1);
+    expect(reason.indexOf("browser_close")).toBeGreaterThan(reason.indexOf("pnpm db:reset"));
   });
 });

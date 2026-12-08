@@ -42,5 +42,5 @@ description: 画面をブラウザ（Playwright MCP）で開いて確かめる�
 ## 5. 片づける（自分の分だけ）
 
 1. `browser_close`。`navigate` が失敗してもブラウザは開いているので閉じる（残すと同じ作業場所の後続が `Browser is already in use` で詰まる。Stop フックも拾う）。
-2. 立てた dev サーバーを止める。URL は文字列で渡せば足り、立てたままにしない。
+2. 立てた dev サーバーを `pnpm dev:stop` で止める。URL は文字列で渡せば足り、立てたままにしない（Stop フックも拾う）。
 3. `pkill` / `killall` は使わない。`Browser is already in use` で詰まったら `pnpm mcp:reap --browsers`。

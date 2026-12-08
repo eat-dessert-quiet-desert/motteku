@@ -45,7 +45,7 @@ deny に切り替えるときは、その判定を `WARNINGS` から `CHECKS` �
 もう1つ、フックは `.claude/rules/*.md` を、その `paths:` に当たるファイルを Write や Bash で触ったときにも載せる（Claude Code は Read したときにしか載せないため）。
 
 フックは1つの Node のプロセス（`pre-tool-use.ts`）にまとめてある。Bash を呼ぶたびに判定の数だけ Node を起こさないため。
-Stop のフックは `stop.ts`（保存まで押していない画面確認と、Playwright のブラウザの閉じ忘れ。`docs/browser.md`）。
+Stop のフックは `stop.ts`（保存まで押していない画面確認・dev サーバーの立てっぱなし・Playwright のブラウザの閉じ忘れ。`docs/browser.md`）。
 動かす Node は `devEngines.runtime` で入る `node_modules/.bin/node`（`.claude/hooks/run.sh`）。
 
 ## Codex への渡し方

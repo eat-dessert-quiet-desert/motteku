@@ -12,10 +12,12 @@
 | 掃除口                                  | `pnpm mcp:reap [--browsers]`（`scripts/mcp-reap.ts`）                  | 詰まったとき `pkill` で全作業場所を巻き込む                        |
 | 保存まで押させる                        | Stop フック `.claude/hooks/stop/browser-unsaved.ts`                    | 確認を開いて閉じただけで「確かめた」と報告して終える               |
 | PR 前に押す項目を見せる                 | 警告の段 `.claude/hooks/checks/verify-before-pr.ts`（止めない）        | `--body` で本文を渡し、テンプレートの項目を見ずに PR を作る        |
+| dev サーバーの立てっぱなしの見張り      | Stop フック `.claude/hooks/stop/dev-server-left-running.ts`            | URL を渡すために立てたまま終わる                                   |
+| dev サーバーを止める口                  | `pnpm dev:stop`（`scripts/dev-stop.ts`）                               | 止めるとき `pkill` で別の作業場所や人の画面を巻き込む              |
 | 本番を開かせない                        | PreToolUse `.claude/hooks/checks/prod-browser.ts`                      | ログイン無しで書き込める本番の表を変える                           |
 | 画像とスナップショット                  | `.gitignore`・settings の deny                                         | 画像のコミット（履歴から消せない）・文脈の食い潰し                 |
 
-照合（ブラウザの見分け・自分の子孫か）は `scripts/lib/mcp-browser.ts` の1箇所で、見張りと掃除口が同じ関数を読む。
+照合（ブラウザの見分け・自分の子孫か）は `scripts/lib/mcp-browser.ts` の1箇所で、見張りと掃除口が同じ関数を読む。dev サーバーの見分けは `scripts/lib/dev-server.ts` で、子孫の見分けは同じ関数を使う。
 
 ## 設定（`pnpm mcp:setup`）
 
@@ -46,6 +48,14 @@
 - 保存に当たる語は `browser-unsaved.ts` の `SAVE_WORDS`。`SubmitButton` の文言がどれにも当たらなければテストが落ちるので、画面を足したら語を足す。
 - 試したデータは `pnpm db:reset` で戻す（この作業場所の手元の D1 だけ）。押せない事情があるなら理由を報告に書けば足り、次のターンは黙る。
 - PR を作るときは、画面（`app/`・`components/`。テストだけの変更は除く）を `origin/<base>` から触っていて、本文の「押した操作:」が空なら、テンプレートの「画面を変えたとき」を読んで見せる。止めずに、当たった回数を残す（警告の段。`docs/agents.md`）。
+
+## dev サーバー
+
+- `pnpm dev` は pnpm → `node_modules/.bin/node` の sh のシム → Node 本体 → workerd の順に立つ。シムと本体は同じ引数（`…/vite/bin/vite.js dev`）なので、親が dev サーバーでないものだけを1本と数える。起動の前後で姿は変わらない。
+- Stop フックは、自分の `claude` の子孫の dev サーバーが残っていれば止める。最後に Playwright を使ってから 10 分以内なら黙り、画面の確認をしていないセッションでは残っているだけで言う（URL は文字列で渡せば足りる）。
+- 残しても後続のポートは詰まらない（`vite dev` が空きを選ぶ。`docs/worktree.md`）。困るのは、workerd ごと動き続けること、`pnpm wt:rm` が worktree を消せないこと、後から立てた分が別のポートになり渡した URL が古いほうを指すこと。
+- `pnpm dev:stop` は止める前に持ち主を2つ確かめる。プロセスの cwd がこの作業場所の中か（本体から見た `.claude/worktrees/` の下は別の作業場所）と、自分の `claude` の子孫か。同じ作業場所でも別のセッションや人がターミナルで立てたもの（前のセッションの残りを含む）は残し、`--all` で含める。`claude` の外（人のターミナル）からは cwd だけで決める。`--dry-run` で対象だけ見られる。
+- TERM は dev サーバー自身へ送り、workerd は親に閉じさせる。5 秒で消えなければ PID で KILL する。
 
 ## 画面のサイズ
 
