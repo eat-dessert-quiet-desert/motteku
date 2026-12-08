@@ -10,7 +10,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { CSP_HEADER, contentSecurityPolicy, newNonce } from "./lib/csp/policy.ts";
 
 export function proxy(request: NextRequest): NextResponse {
-  const csp = contentSecurityPolicy({ nonce: newNonce(), dev: process.env.NODE_ENV === "development" });
+  const csp = contentSecurityPolicy({
+    nonce: newNonce(),
+    creation: request.nextUrl.pathname === "/",
+    dev: process.env.NODE_ENV === "development",
+  });
   // 送り手が付けてきた CSP のリクエストヘッダを残すと、vinext がそちらの nonce を拾う。こちらの1本だけにする。
   const headers = new Headers(request.headers);
   headers.delete("content-security-policy");

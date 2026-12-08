@@ -37,6 +37,12 @@ describe("proxy", () => {
     expect(proxy(new NextRequest(new URL("/", url))).headers.get("set-cookie")).toBeNull();
   });
 
+  it("作成画面だけで Turnstile のフレームを許す", () => {
+    const csp = (path: string) => proxy(new NextRequest(new URL(path, "https://example.com"))).headers.get(CSP_HEADER);
+    expect(csp("/")).toContain("frame-src https://challenges.cloudflare.com");
+    expect(csp("/s/" + "A".repeat(22))).toContain("frame-src 'none'");
+  });
+
   it("nonce はリクエストごとに変わる", () => {
     const a = proxy(new NextRequest("https://example.com/")).headers.get(CSP_HEADER);
     const b = proxy(new NextRequest("https://example.com/")).headers.get(CSP_HEADER);

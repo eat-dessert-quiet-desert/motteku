@@ -1,5 +1,10 @@
 import { CREATE_LABEL } from "../../lib/copy/site.ts";
 import { SheetLayout } from "../../components/sheets/SheetLayout.tsx";
+import { env } from "cloudflare:workers";
+import { requestNonce } from "../../lib/csp/request-nonce.ts";
+import { CreateChallenge } from "../../components/sheets/CreateChallenge.tsx";
+import { Note } from "../../components/Note.tsx";
+import { SHEET_RETENTION_DAYS } from "../../lib/sheets/limits.ts";
 import { connection } from "next/server";
 import { newLinkToken } from "../../lib/access/link-token.ts";
 import { CreateIntent } from "../../components/sheets/CreateIntent.tsx";
@@ -33,6 +38,10 @@ export default async function Home() {
           autoComplete="off"
         />
         <ItemRows />
+        <Note why="誤操作防止">最後に編集・回答してから{SHEET_RETENTION_DAYS}日を過ぎた表は、自動で削除されます。</Note>
+        {env.APP_ENV === "production" && env.TURNSTILE_SITE_KEY && (
+          <CreateChallenge siteKey={env.TURNSTILE_SITE_KEY} nonce={await requestNonce()} />
+        )}
         <ActionRow>
           <SubmitButton icon="submit">作る</SubmitButton>
         </ActionRow>

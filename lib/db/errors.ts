@@ -10,3 +10,8 @@ import { errorChain } from "../error-chain.ts";
 export function isUniqueViolation(e: unknown): boolean {
   return errorChain(e).some((c) => c instanceof Error && c.message.includes("UNIQUE constraint failed"));
 }
+
+/** migration のトリガーが表・参加者の新しい行を止めた。 */
+export function isCapacityViolation(error: unknown): boolean {
+  return errorChain(error).some((cause) => cause instanceof Error && cause.message.includes("MOTTEKU_CAPACITY"));
+}

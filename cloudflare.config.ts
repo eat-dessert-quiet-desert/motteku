@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 /**
  * 手元の D1 の id。どのアカウントの D1 でもない。`cf d1 migrations apply` は id でしか宛先を受けず、
@@ -55,6 +55,7 @@ export default defineConfig((ctx) => {
     worker: defineWorker({
       name: "motteku",
       entrypoint: "./worker/index.ts",
+      triggers: [triggers.scheduled({ schedule: "17 * * * *" })],
       compatibilityDate: "2026-12-03",
       compatibilityFlags: ["nodejs_compat"],
       assets: {
@@ -67,6 +68,14 @@ export default defineConfig((ctx) => {
       observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
       env: {
         ASSETS: bindings.assets(),
+        // 番号はこのアプリが決めた用途別の名前空間。同じアカウントの他の Worker と共有しない。
+        CREATE_LIMIT: bindings.rateLimit({ namespace: "2101", simple: { limit: 5, period: 60 } }),
+        POST_LIMIT: bindings.rateLimit({ namespace: "2102", simple: { limit: 60, period: 60 } }),
+        CSP_LIMIT: bindings.rateLimit({ namespace: "2103", simple: { limit: 20, period: 60 } }),
+        TURNSTILE_SITE_KEY: bindings.text(
+          environment === "production" ? (process.env.TURNSTILE_SITE_KEY?.trim() ?? "") : "",
+        ),
+        TURNSTILE_SECRET: environment === "production" ? bindings.secret() : bindings.text(""),
         // 持ち寄り表の DB。マイグレーションは migrations/（drizzle-kit が書き、`cf d1 migrations apply` が当てる。docs/db.md）。
         DB: bindings.d1({ name: "motteku", id: ENVIRONMENTS[environment].d1Id() }),
         // 画面に出す環境の名前（production 以外で出す。components/AppShell.tsx）。

@@ -21,3 +21,7 @@ export const NAME_TAKEN = "その表示名は使われています";
 export const MISSING_TITLES = { sheet: "表のリンクが見つかりません", page: "ページが見つかりません" } as const;
 
 export const CREATE_CHANGED = "作成内容が変わっています。新しい表は作成画面を開き直してください";
+
+export const WRITE_LIMITED = "送信が続いています。1分ほど待ってから送ってください";
+export const AT_CAPACITY = "登録できる件数が上限に達しました";
+export const HUMAN_CHECK_FAILED = "認証を確認してから、もう一度作成してください";

@@ -1,5 +1,8 @@
 import handler from "vinext/server/fetch-handler";
 
+import { connect } from "../lib/db/client.ts";
+import { expireSheets } from "../lib/sheets/retention.ts";
+
 export * from "vinext/server/fetch-handler";
 
 // fetch-handler の実体はビルド時に選ばれる。このアプリは App Router の入口を使う。
@@ -17,6 +20,9 @@ const missingDocument = new HTMLRewriter()
 
 export default {
   ...app,
+  async scheduled(event, env) {
+    await expireSheets(connect(env.DB), event.scheduledTime);
+  },
   async fetch(request, env, ctx) {
     const response = await app.fetch(request, env, ctx);
     // 404 の操作は通常のリンクだけ。現在のパスと params を含む hydration データを配らない。

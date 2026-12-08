@@ -4,6 +4,7 @@
  * 誰でも撃てるので、本文は `MAX_BODY_BYTES` までしか読まない（超えたら読むのをやめて捨てる）。
  * 壊れた本文・知らない形は黙って捨てる。送り手（ブラウザ）は応答を見ないので、どの場合も同じ応答を返す。
  */
+import { allowWrite } from "../access/write-limit.ts";
 import { db } from "../db/index.ts";
 import { parseJson } from "../json.ts";
 import { readCspViolations } from "./report.ts";
@@ -39,6 +40,7 @@ export async function readLimitedText(request: Request, limit: number): Promise<
 }
 
 export async function receiveCspReport(request: Request): Promise<void> {
+  if (!(await allowWrite("report", request.headers))) return;
   const text = await readLimitedText(request, MAX_BODY_BYTES);
   if (text === null) return;
   const violations = readCspViolations(parseJson(text), new URL(request.url).origin);
