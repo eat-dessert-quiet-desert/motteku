@@ -28,7 +28,7 @@ Claude Code と Codex の両方で、同じ指示・skill・歯止めが効く�
 もう1つ、フックは `.claude/rules/*.md` を、その `paths:` に当たるファイルを Write や Bash で触ったときにも載せる（Claude Code は Read したときにしか載せないため）。
 
 フックは1つの Node のプロセス（`pre-tool-use.ts`）にまとめてある。Bash を呼ぶたびに判定の数だけ Node を起こさないため。
-Stop のフックは `stop.ts`（いまは Playwright のブラウザの閉じ忘れだけ。`docs/browser.md`）。
+Stop のフックは `stop.ts`（Playwright のブラウザの閉じ忘れと、dev サーバーの立てっぱなし。`docs/browser.md`）。
 動かす Node は `devEngines.runtime` で入る `node_modules/.bin/node`（`.claude/hooks/run.sh`）。
 
 ## Codex への渡し方
