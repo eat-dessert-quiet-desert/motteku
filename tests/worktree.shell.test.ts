@@ -6,7 +6,7 @@
  * `pnpm` は husky の代わりに `.husky/_/pre-commit` を作るだけの偽物、`gh` は PR の一覧を返すだけの偽物を PATH に差し込む。
  * ロックの置き場（TMPDIR）も一時ディレクトリにして、手元で走っている本物のゲートと取り合わない。
  */
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CHILD_TIMEOUT_MS, childEnv } from "../lib/testing/child-env.ts";
+import { gitIn as git, initRepo } from "../lib/testing/temp-repo.ts";
 import { REPO_ROOT } from "../lib/testing/sources.ts";
 
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-wt-")));
@@ -52,22 +53,14 @@ chmodSync(join(BIN, "gh"), 0o755);
 let seq = 0;
 const SECRET = "DEV_ONLY_VALUE_SHOULD_NOT_BE_PRINTED";
 
-function git(cwd: string, ...args: string[]): string {
-  return execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
-    env: childEnv(),
-    encoding: "utf8",
-    timeout: CHILD_TIMEOUT_MS,
-  }).trim();
-}
-
 /** origin（bare）と、それを origin にした本体のクローン。本体には手元の秘密のファイルを1つ置く。 */
 function repo() {
   const dir = join(BASE, `r${String(seq++)}`);
   mkdirSync(dir);
   const origin = join(dir, "origin.git");
   const main = join(dir, "app");
-  execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin], { env: childEnv(), timeout: CHILD_TIMEOUT_MS });
-  execFileSync("git", ["init", "-q", "-b", "main", main], { env: childEnv(), timeout: CHILD_TIMEOUT_MS });
+  initRepo(origin, { bare: true });
+  initRepo(main);
   writeFileSync(join(main, "README.md"), "x\n");
   writeFileSync(join(main, ".gitignore"), ".claude/worktrees/\n.env*\n.dev.vars*\n");
   git(main, "add", ".");

@@ -76,10 +76,7 @@ const dup = () =>
 beforeAll(() => {
   copyFileSync(join(REPO_ROOT, ".jscpd.json"), join(repo.dir, ".jscpd.json"));
   for (const [rel, text] of Object.entries(BASE)) repo.put(rel, text);
-  repo.git("add", ".");
-  repo.git("commit", "-q", "-m", "init");
-  // 比べる先は origin/main。bare を立てずに ref だけ作る。
-  repo.git("update-ref", "refs/remotes/origin/main", "main");
+  repo.commitBaseline();
 });
 
 describe("重複検出（.jscpd.json）", () => {
