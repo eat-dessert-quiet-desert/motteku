@@ -23,9 +23,9 @@ export function ItemProgress({
   const full = !editing && claimed >= required;
   const ratio = Math.min(preview / required, 1);
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-surface px-4 py-3">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 break-words text-base font-bold">{name}</span>
+    <div className="sheet-rows flex flex-col gap-2 rounded-xl bg-surface px-4 py-3">
+      <div className="sheet-row">
+        <span className="sheet-row__label text-base font-bold">{name}</span>
         {editing && <Icon name="editing" className="size-5 shrink-0 text-brand" />}
         {full && <Icon name="done" className="size-5 shrink-0 text-ok" />}
         <span className={`shrink-0 text-base font-bold tabular-nums ${full ? "text-ok" : "text-ink"}`}>

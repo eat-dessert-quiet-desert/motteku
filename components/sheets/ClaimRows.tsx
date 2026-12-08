@@ -1,6 +1,6 @@
 /**
  * 参加者が品目ごとに引き受ける数を決める行。埋まり具合は幹事のページと同じ行（ItemProgress）で見せ、− / ＋ で自分の数を決める。
- * 増やせるのは残り（必要数 − ほかの参加者の分）まで。ほかの参加者で埋まった品目は、どちらも押せない。
+ * 増やせるのは残り（必要数 − ほかの参加者の分）まで。ほかの参加者で埋まった品目は、数量欄を出さない。
  * 欄の名前は lib/sheets/input.ts と揃える。
  */
 "use client";
@@ -25,7 +25,7 @@ export function ClaimRows({ items }: { items: readonly ClaimRow[] }) {
   const [picked, setPicked] = useState<ReadonlyMap<string, number>>(new Map());
 
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="sheet-rows flex flex-col gap-2">
       <legend className="sr-only">品目と引き受ける数</legend>
       <input type="hidden" name={CLAIM_FIELDS.rows} value={items.length} />
       <ul className="flex flex-col gap-2">
@@ -38,20 +38,24 @@ export function ClaimRows({ items }: { items: readonly ClaimRow[] }) {
             <li key={item.id}>
               <input type="hidden" name={CLAIM_FIELDS.itemId(i)} value={item.id} />
               <input type="hidden" name={CLAIM_FIELDS.itemRevision(i)} value={item.revision} />
-              <input type="hidden" name={CLAIM_FIELDS.itemQuantity(i)} value={quantity} />
+              {max === 0 && <input type="hidden" name={CLAIM_FIELDS.itemQuantity(i)} value={0} />}
               <ItemProgress
                 name={item.name}
                 required={item.required}
                 claimed={item.claimed}
                 preview={others + quantity}
                 action={
-                  <Stepper
-                    label={`${item.name}を引き受ける数`}
-                    value={quantity}
-                    min={0}
-                    max={max}
-                    onChange={(n) => setPicked((p) => new Map(p).set(item.id, n))}
-                  />
+                  max > 0 && (
+                    <Stepper
+                      name={CLAIM_FIELDS.itemQuantity(i)}
+                      subject={item.name + "を"}
+                      label="引き受ける数"
+                      value={quantity}
+                      min={0}
+                      max={max}
+                      onChange={(n) => setPicked((p) => new Map(p).set(item.id, n))}
+                    />
+                  )
                 }
               />
             </li>

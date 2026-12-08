@@ -1,5 +1,5 @@
 import { ActionRow } from "../../../../components/ActionRow.tsx";
-import { fieldClass } from "../../../../components/field.ts";
+import { TextField } from "../../../../components/TextField.tsx";
 import { Form } from "../../../../components/Form.tsx";
 import { Heading } from "../../../../components/Heading.tsx";
 import { Icon } from "../../../../components/Icon.tsx";
@@ -30,14 +30,14 @@ export default async function ParticipantPage({ params }: PageProps<"/s/[token]"
             <span className="min-w-0 break-words">{view.displayName}</span>
           </p>
         ) : (
-          <input
+          <TextField
             name={CLAIM_FIELDS.displayName}
-            aria-label="表示名"
-            placeholder="表示名"
+            id="display-name"
+            label="表示名（必須）"
+            placeholder="例：やまだ"
             required
             maxLength={TEXT_LIMITS.short}
             autoComplete="nickname"
-            className={`${fieldClass()} text-lg font-bold`}
           />
         )}
         <ClaimRows items={view.items} />

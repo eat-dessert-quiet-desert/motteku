@@ -3,7 +3,7 @@
  *
  * ブラウザの検査（required・min・max）を外した送信も来る前提で、サーバーでも同じ線で切る。
  */
-import { getRowCount, getStr, TEXT_LIMITS } from "../forms.ts";
+import { getRowCount, getStr, readDigits, TEXT_LIMITS } from "../forms.ts";
 
 /** 欄の名前。 */
 export const SHEET_FIELDS = {
@@ -82,10 +82,4 @@ export function readClaimForm(formData: FormData): ClaimFormInput | null {
     displayName: getStr(formData, CLAIM_FIELDS.displayName, { max: TEXT_LIMITS.short }),
     rows,
   };
-}
-
-/** 数字だけの並びを 0 以上の整数にする。空・符号・小数・指数は null（`Number("")` が 0 になるのを通さない）。 */
-function readDigits(raw: string): number | null {
-  if (!/^\d{1,15}$/.test(raw)) return null;
-  return Number(raw);
 }

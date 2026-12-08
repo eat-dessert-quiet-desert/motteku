@@ -88,3 +88,9 @@ export function parseFormDateOnly(raw: string | null | undefined): DayKey | null
   const d = parseFormDate(raw);
   return d ? jstDayKey(d) : null;
 }
+
+/** 数字だけの並びを 0 以上の整数にする。空・符号・小数・指数は null（`Number("")` が 0 になるのを通さない）。 */
+export function readDigits(raw: string): number | null {
+  if (!/^\d{1,15}$/.test(raw)) return null;
+  return Number(raw);
+}

@@ -5,5 +5,7 @@
 import type { ReactNode } from "react";
 
 export function ActionRow({ children, inline = false }: { children: ReactNode; inline?: boolean }) {
-  return <div className={inline ? "flex items-center justify-end gap-2" : "flex flex-col gap-3"}>{children}</div>;
+  return (
+    <div className={inline ? "flex flex-wrap items-end justify-end gap-2" : "flex flex-col gap-3"}>{children}</div>
+  );
 }
