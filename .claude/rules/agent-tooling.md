@@ -15,7 +15,7 @@ paths:
 - 止めるときは `deny` だけを返す（`allow` を返さない）。判定できなければ何も出さずに素通りする。終了コードは常に 0。
 - 拒否文には、代わりにどうすればよいか（代わりの口）を書く。
 - 判定を足したら `tests/agent/` に MUST_DENY と MUST_ALLOW を足す。引用符の中・ヒアドキュメントの本文・検索語やパスに止める語が出るだけのものを MUST_ALLOW に入れる。
-- 新しく止めたい操作は、まず警告で回して回数を見てから deny にする。
+- 新しく止めたい操作は、まず警告で回して回数を見てから deny にする。警告は `checks/index.ts` の `WARNINGS` に登録し、例は `tests/agent/warnings.test.ts`（回数の見方は `docs/agents.md`）。
 - `settings.json` の Bash の deny / ask を足したら、`.codex/rules/claude-permissions.rules` にも写す（漏れはテストが落とす）。
 - `.codex/hooks.json` は変えない（変えると Codex で人の信頼のやり直しになる）。フックを足すのは `settings.json` だけ。
 - skill の `name` はディレクトリ名と同じ。`description` は「いつ使うか」を依頼の言い回しで書く。引数は `$ARGUMENTS`。
