@@ -3,20 +3,16 @@
  * 列や区分の値を足して seed に無ければ落ちる。seed に足すか、作れない理由を `SHAPES_NOT_SEEDED` に書く。
  */
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { claims, items, participants } from "../../lib/db/schema.ts";
 import * as schema from "../../lib/db/schema.ts";
-import { startTestDb, type TestDb } from "../../lib/testing/d1.ts";
+import { setupTestDb } from "../../lib/testing/d1-lifecycle.ts";
 import { missingShapes, shapesOf, SHAPES_NOT_SEEDED } from "./seed-shapes.ts";
 import { runSeed } from "./seed.ts";
 
-let t: TestDb;
+const t = setupTestDb();
 beforeAll(async () => {
-  t = await startTestDb();
   await runSeed(t.db);
-});
-afterAll(async () => {
-  await t.dispose();
 });
 
 describe("seed の形", () => {

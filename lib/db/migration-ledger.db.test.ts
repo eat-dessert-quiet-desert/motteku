@@ -2,16 +2,10 @@
  * 「子を持つ表の作り直しは台帳に書いても通さない」（lib/db/migration-ledger.ts）の前提を、本番と同じ workerd の D1 で固定する。
  * D1 が作り直しで子の行を消さなくなったら、このテストが落ちる。そのときは禁止を緩めてよい。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startTestDb, type TestDb } from "../testing/d1.ts";
+import { describe, expect, it } from "vitest";
+import { setupTestDb } from "../testing/d1-lifecycle.ts";
 
-let t: TestDb;
-beforeAll(async () => {
-  t = await startTestDb();
-});
-afterAll(async () => {
-  await t.dispose();
-});
+const t = setupTestDb();
 
 /** drizzle-kit が SQLite で出す表の作り直し（CHECK や NOT NULL を足したときの形）。 */
 const RECREATE_PARENT = [
