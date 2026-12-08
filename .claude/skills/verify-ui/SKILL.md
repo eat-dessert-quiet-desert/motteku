@@ -9,12 +9,15 @@ description: 画面をブラウザ（Playwright MCP）で開いて確かめる�
 
 Claude Code で `mcp__playwright__*` が無い・ブラウザの窓が出てくるなら、`pnpm mcp:setup --dry-run` の出力を人に見せ、了承を取ってから `pnpm mcp:setup`（`~/.claude/` を書く）。効くのは新しいセッションから。Codex の導入は [ブラウザ確認の手引き](../../../docs/browser.md#codex-の設定)。
 
-## 1. 自分の作業場所のサーバーを立てる
+## 1. 確認先を開く
+
+本番確認を頼まれたら、そのセッションで本番を開く。書き込みも頼まれたときは、指定された検証用の表と操作に限る。幹事と参加者を試すときは独立したブラウザコンテキストを使う。本番ホスト名・幹事用リンク・参加用リンクは公開コメントに載せない。
+
+プレビューを指定されたらその URL を開く。手元で確かめるときは次の順でサーバーを立てる。
 
 - `pnpm dev` を `run_in_background: true` で立てる。ポートは vite が空きを選ぶので、出力の URL を読む。
 - 開くのは出力どおりの `http://localhost:<port>`（`127.0.0.1` に書き換えない）。
 - 掴んだサーバーが自分のものか確かめる: `lsof -nP -iTCP:<port> -sTCP:LISTEN` の PID で `lsof -a -p <PID> -d cwd` が自分の worktree。
-- 本番（`motteku.<…>.workers.dev`）は開かない（フックが止める）。プレビューの URL を見るときはサーバーを立てない。
 
 ## 2. スマホの幅にする
 
@@ -28,7 +31,7 @@ Claude Code で `mcp__playwright__*` が無い・ブラウザの窓が出てく�
 
 - 要素は `browser_find` で探す。スナップショット（`.playwright-mcp/`）を丸ごと `Read` しない（deny 済み）。
 - 崩れは画像でなく `browser_evaluate` の数値で見る（`scrollWidth > clientWidth`・`getBoundingClientRect()`）。
-- 「表示された」で終えない。テンプレートの項目を送るところまで押す（確認を開いて閉じただけは押したに数えない。Stop フックが1回押し直させる）。試したデータは `pnpm db:reset` で戻せるので、「データを変えたくない」で省かない。
+- 手元の画面変更は、テンプレートの項目を送るところまで押す（確認を開いて閉じただけは押したに数えない。Stop フックが1回押し直させる）。`pnpm db:reset` で戻せるのは手元の検証データだけ。
 - 押せなかったものは理由を報告と、PR の「確かめていないこと」に書く。押したものは PR の「押した操作:」に1行書く。
 - 押しても何も起きないとき、不具合と書く前に `browser_close` → `browser_navigate` で開き直して押し直す。
 - `<select>`・日付の欄・日本語入力は、自動操作では人と同じ経路を踏めない。「再現しない」を否定の根拠にしない。`browser_evaluate` の `element.click()` で押せるかを確かめない（覆われていても押せてしまう）。

@@ -8,7 +8,6 @@ import { directTscCheck } from "./direct-tsc.ts";
 import { localCleanupCheck } from "./local-cleanup.ts";
 import { mergeCheck } from "./merge.ts";
 import { prBodyLengthCheck } from "./pr-body-length.ts";
-import { prodBrowserCheck } from "./prod-browser.ts";
 import { secretFilesCheck } from "./secret-files.ts";
 import { sharedGitCheck } from "./shared-git.ts";
 import { verifyBeforePrCheck } from "./verify-before-pr.ts";
@@ -22,7 +21,6 @@ export const CHECKS: readonly Check[] = [
   designMemoCheck,
   closesIssueCheck,
   prBodyLengthCheck,
-  prodBrowserCheck,
 ];
 
 /**

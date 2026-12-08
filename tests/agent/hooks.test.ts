@@ -11,9 +11,6 @@ import { commandsOf } from "../../.claude/hooks/lib/shell.ts";
 import { ROOT, settings } from "./helpers.ts";
 
 // 本体のクローン（.git がディレクトリ）と、その中の worktree（.git がファイル）を模した場所。
-// 人が起動時に本番を通したセッションで回しても、判定そのものを見る。
-delete process.env["CLAUDE_ALLOW_PROD_BROWSER"];
-
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-hooks-")));
 const MAIN = join(BASE, "main");
 const TREE = join(MAIN, ".claude", "worktrees", "1-x");
@@ -98,17 +95,6 @@ const MUST_DENY: readonly Case[] = [
   { input: `cd ${TREE} && git status; cd ${MAIN} && git switch feat/1-x`, where: "main" },
   { input: `cd ${TREE} && pkill -f vite`, where: "main" },
   { input: `cd ${TREE} && pkill -f ${MAIN}/node_modules/.bin/vite`, where: "main" },
-  // 本番の画面（Playwright。道具の名前でなく引数で見る）
-  { tool: "mcp__playwright__browser_navigate", input: { url: "https://motteku.example.workers.dev/l/abc" } },
-  { tool: "mcp__playwright__browser_navigate", input: { url: "motteku.example.workers.dev" } },
-  {
-    tool: "mcp__playwright__browser_evaluate",
-    input: { function: "() => { location.href = 'https://motteku.example.workers.dev/' }" },
-  },
-  {
-    tool: "mcp__playwright__browser_network_request",
-    input: { request: { url: "https://MOTTEKU.example.workers.dev/api" } },
-  },
   // issue を閉じるキーワードが無い PR
   { input: 'gh pr create --title x --body "## 何を直したか"' },
   { input: 'gh pr create --title x --body "Closes #"' },
@@ -183,6 +169,8 @@ const MUST_ALLOW: readonly Case[] = [
   { tool: "Write", input: { file_path: `${TREE}/app/page.tsx` }, where: "main" },
   // 解析できない入力は素通り
   { input: 'echo "unterminated' },
+  // 画面確認は本番・プレビュー・手元とも同じ入口を使う。
+  { tool: "mcp__playwright__browser_navigate", input: { url: "https://motteku.example.workers.dev/" } },
   { tool: "mcp__playwright__browser_navigate", input: { url: "http://localhost:5173/" } },
   { tool: "mcp__playwright__browser_navigate", input: { url: "https://pr-12-motteku.example.workers.dev/" } },
   { tool: "mcp__playwright__browser_click", input: { element: "送る", ref: "e12" } },
