@@ -59,7 +59,10 @@ export function SubmitButton({
       aria-busy={pending || undefined}
       className={buttonClass(variant)}
     >
-      <Icon name={icon} className={pending ? "size-5 shrink-0 animate-pulse" : "size-5 shrink-0"} />
+      <Icon
+        name={pending ? "pending" : icon}
+        className={pending ? "size-5 shrink-0 motion-safe:animate-spin" : undefined}
+      />
       {children}
     </button>
   );

@@ -40,3 +40,7 @@ body {
 a {
   color: inherit;
 }
+
+.progress-preview {
+  background: repeating-linear-gradient(120deg, var(--color-brand) 0 4px, var(--color-surface) 4px 6px);
+}

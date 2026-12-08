@@ -8,7 +8,9 @@ import {
   Copy,
   KeyRound,
   ListChecks,
+  LoaderCircle,
   Minus,
+  Pencil,
   Plus,
   Send,
   Share2,
@@ -36,6 +38,10 @@ export const ICONS = {
   copy: Copy,
   /** 写し終えた・通った。 */
   done: CircleCheck,
+  /** 変更した数をまだ送っていない。 */
+  editing: Pencil,
+  /** 送信中。 */
+  pending: LoaderCircle,
   /** 通らなかった。 */
   failed: CircleAlert,
   /** 閉じる。 */
