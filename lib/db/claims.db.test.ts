@@ -123,6 +123,7 @@ describe("まとめて決める（saveClaims）", () => {
   const change = (item: { id: string; revision: number }, quantity: number) => ({
     itemId: item.id,
     itemRevision: item.revision,
+    expectedMine: 0,
     quantity,
   });
 
@@ -145,9 +146,27 @@ describe("まとめて決める（saveClaims）", () => {
     if (a === undefined || b === undefined) throw new Error("参加者が足りない");
     expect(await saveClaims(t.db, { participantId: a.id, changes: [change(item, 2)] })).toEqual([true]);
     expect(await claim(item, b.id, 1)).toBe(true);
-    expect(await saveClaims(t.db, { participantId: a.id, changes: [change(item, 0)] })).toEqual([true]);
+    expect(await saveClaims(t.db, { participantId: a.id, changes: [{ ...change(item, 0), expectedMine: 2 }] })).toEqual(
+      [true],
+    );
     const rows = await t.db.select().from(claims).where(eq(claims.itemId, item.id));
     expect(rows.map((r) => [r.participantId, r.quantity])).toEqual([[b.id, 1]]);
+  });
+
+  it("古いタブから同じ品目を変更・取消しても、先に保存した数が残る", async () => {
+    const { item, ps } = await seed(5, 1);
+    const first = ps[0];
+    if (!first) throw new Error("参加者が足りない");
+    const save = (expectedMine: number, quantity: number) =>
+      saveClaims(t.db, {
+        participantId: first.id,
+        changes: [{ ...change(item, quantity), expectedMine }],
+      });
+    expect(await save(0, 1)).toEqual([true]);
+    expect(await save(1, 2)).toEqual([true]);
+    expect(await save(1, 3)).toEqual([false]);
+    expect(await save(1, 0)).toEqual([false]);
+    expect(await claimedTotal(item.id)).toBe(2);
   });
 
   it("変更が無ければ何も流さない", async () => {

@@ -7,8 +7,8 @@ import { saveClaims, setClaim } from "../db/claims.ts";
 import { participants } from "../db/schema.ts";
 import { startTestDb, type TestDb } from "../testing/d1.ts";
 import { insertSheet } from "./create.ts";
-import { insertParticipant, removeParticipant } from "./join.ts";
-import { organizerView, ownQuantities, participantView } from "./queries.ts";
+import { insertParticipant, joinWithClaims } from "./join.ts";
+import { organizerView, participantView } from "./queries.ts";
 
 let t: TestDb;
 beforeAll(async () => {
@@ -19,6 +19,31 @@ afterAll(async () => {
 });
 
 describe("表を作って幹事のリンクで開く", () => {
+  it.each([1, 12, 13, 50])("%i 品目の順番と必要数を保つ", async (count) => {
+    const items = Array.from({ length: count }, (_, i) => ({ name: `品目${i}`, required: i + 1 }));
+    const { organizerToken } = await insertSheet(t.db, { title: "境界", items });
+    const id = await findSheetIdByOrganizerToken(t.db, organizerToken);
+    expect((await organizerView(t.db, id ?? ""))?.items.map(({ name, required }) => ({ name, required }))).toEqual(
+      items,
+    );
+  });
+
+  it("後半の品目が失敗したら表と先行する品目も残さない", async () => {
+    const items = Array.from({ length: 14 }, (_, i) => ({ name: "皿", required: i === 13 ? 0 : 1 }));
+    await expect(insertSheet(t.db, { title: "巻き戻し", items })).rejects.toThrow();
+    expect(await t.d1.prepare("select id from sheets where title = '巻き戻し'").first()).toBeNull();
+  });
+
+  it("応答を失って再送しても同じ表になり、同じ鍵で入力を変えると拒否する", async () => {
+    const input = { title: "再送", items: [{ name: "皿", required: 2 }] };
+    const intent = "B".repeat(22);
+    const responses = await Promise.all([insertSheet(t.db, input, intent), insertSheet(t.db, input, intent)]);
+    expect(responses[0]).toEqual(responses[1]);
+    expect(await t.d1.prepare("select count(*) as n from sheets where title = '再送'").first("n")).toBe(1);
+    await expect(insertSheet(t.db, { ...input, title: "別の入力" }, intent)).rejects.toThrow();
+    expect(await insertSheet(t.db, input)).not.toEqual(responses[0]);
+  });
+
   it("作った表を幹事用リンクの値で引け、品目は並び順で残りの計算つきで読める", async () => {
     const { organizerToken } = await insertSheet(t.db, {
       title: "BBQ",
@@ -115,6 +140,7 @@ describe("参加用リンクで開いて引き受ける", () => {
     const change = (item: { id: string; revision: number }, quantity: number) => ({
       itemId: item.id,
       itemRevision: item.revision,
+      expectedMine: 0,
       quantity,
     });
     await saveClaims(t.db, { participantId: a.id, changes: [change(coal, 1), change(tea, 4)] });
@@ -134,23 +160,43 @@ describe("参加用リンクで開いて引き受ける", () => {
       ["炭", 2, 1, 0],
       ["お茶", 6, 6, 0],
     ]);
-    expect(await ownQuantities(t.db, a.id)).toEqual(
-      new Map([
-        [coal.id, 1],
-        [tea.id, 4],
-      ]),
-    );
   });
 
-  it("作ったばかりの参加者を取り消すと、同じ表示名でもう一度参加できる", async () => {
-    const { sheetId } = await open("忘年会");
-    const other = await open("別の忘年会");
-    const joined = await insertParticipant(t.db, { sheetId, displayName: "山田太郎" });
-    if (joined === null) throw new Error("参加できない");
-    await removeParticipant(t.db, { sheetId: other.sheetId, participantId: joined.id });
-    expect(await findParticipantByKey(t.db, sheetId, joined.key)).not.toBeNull();
-    await removeParticipant(t.db, { sheetId, participantId: joined.id });
-    expect(await findParticipantByKey(t.db, sheetId, joined.key)).toBeNull();
-    expect(await insertParticipant(t.db, { sheetId, displayName: "山田太郎" })).not.toBeNull();
+  it("初参加の部分成功を復元でき、別の鍵では同じ名前を取得できない", async () => {
+    const { sheetId, items } = await open("回復");
+    const key = "R".repeat(22);
+    const changes = items.map((r, i) => ({
+      itemId: r.id,
+      itemRevision: r.revision,
+      expectedMine: 0,
+      quantity: i === 0 ? 1 : 9,
+    }));
+    const input = { sheetId, key, displayName: "参加者", changes };
+    expect(await joinWithClaims(t.db, input)).toEqual([true, false]);
+    const joined = await findParticipantByKey(t.db, sheetId, key);
+    expect((await participantView(t.db, sheetId, joined?.id ?? null))?.items.map((i) => i.mine)).toEqual([1, 0]);
+    expect(await joinWithClaims(t.db, { ...input, key: "S".repeat(22) })).toBeNull();
+    expect(await findParticipantByKey(t.db, sheetId, "S".repeat(22))).toBeNull();
+  });
+
+  it("初参加で全件競合、または DB 例外なら表示名を解放する", async () => {
+    const { sheetId, items } = await open("原子性");
+    const key = "T".repeat(22);
+    const changes = items.map((r) => ({ itemId: r.id, itemRevision: r.revision, expectedMine: 0, quantity: 99 }));
+    const input = { sheetId, key, displayName: "参加者", changes };
+    expect(await joinWithClaims(t.db, input)).toEqual([false, false]);
+    expect(await findParticipantByKey(t.db, sheetId, key)).toBeNull();
+    await t.d1
+      .prepare("CREATE TRIGGER reject_claim BEFORE INSERT ON claims BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+      .run();
+    try {
+      await expect(
+        joinWithClaims(t.db, { ...input, changes: changes.map((c) => ({ ...c, quantity: 1 })) }),
+      ).rejects.toThrow();
+    } finally {
+      await t.d1.prepare("DROP TRIGGER reject_claim").run();
+    }
+    expect(await findParticipantByKey(t.db, sheetId, key)).toBeNull();
+    expect(await insertParticipant(t.db, input)).not.toBeNull();
   });
 });

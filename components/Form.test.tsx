@@ -63,6 +63,18 @@ describe("Form と SubmitButton", () => {
     error.mockRestore();
   });
 
+  it("失敗を待つ間に書き直した文字を残す", async () => {
+    const pending = Promise.withResolvers<ActionState>();
+    const c = await render(ui(() => pending.promise));
+    await userEvent.type(field(c), "A");
+    await userEvent.click(button(c));
+    await userEvent.clear(field(c));
+    await userEvent.type(field(c), "B");
+    pending.resolve(failure("再入力"));
+    await vi.waitFor(() => expect(button(c).disabled).toBe(false));
+    expect(field(c).value).toBe("B");
+  });
+
   it("連打しても送られるのは1回で、終わると押したボタンへフォーカスが戻る", async () => {
     let release = () => {};
     const action = vi.fn(

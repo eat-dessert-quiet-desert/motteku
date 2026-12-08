@@ -70,7 +70,10 @@ printf '%s\n' "$registered" | grep -qxF "$path" || {
 
 # 1. まだ中で動いているプロセスがあれば消さない。消すと動いている側はファイルを見失って黙って止まる
 #    （push の中のテストが、マシン全体のロックを握ったまま止まりうる）。
-busy=$(wt_busy_pids "$path" "$$")
+if ! busy=$(wt_busy_pids "$path" "$$"); then
+  say "プロセスの一覧を取得できないため ${path} を残した"
+  exit 1
+fi
 if [ -n "$busy" ]; then
   say "${path} の中でまだプロセスが動いているので残した（PID: $(printf '%s' "$busy" | tr '\n' ' ')）。止めてからやり直す"
   exit 1

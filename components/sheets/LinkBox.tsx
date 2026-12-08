@@ -1,79 +1,79 @@
-/**
- * リンクを配る・写す。スマホでは端末の共有（`navigator.share`）を開き、無ければクリップボードへ写す。
- * 写せたことはアイコンの切り替えで見せる（文字で知らせない）。URL はいま開いているページの origin で組む。
- */
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { absoluteUrl } from "../../lib/href.ts";
-import { buttonClass, iconButtonClass } from "../field.ts";
+import { buttonClass, fieldClass } from "../field.ts";
+import { Heading } from "../Heading.tsx";
 import { Icon } from "../Icon.tsx";
-import type { IconName } from "../icons.ts";
 import { useOnClient } from "../press-gate.ts";
 
-const COPIED_MS = 2000;
+type LinkProps = { kind: "organizer"; path: string } | { kind: "participant"; path: string; title: string };
 
-export function LinkBox({
-  path,
-  icon,
-  label,
-  share,
-}: {
-  /** lib/href.ts で作ったパス。 */
-  path: string;
-  icon: IconName;
-  label: string;
-  /** 端末の共有を主の操作にするか（配るリンク）。 */
-  share?: { title: string; button: string };
-}) {
-  // サーバー描画では origin が分からないので空にし、ブラウザ側の描画で組む。
-  const url = useOnClient() ? absoluteUrl(location.origin, path) : "";
-  const [copied, setCopied] = useState(false);
+export function LinkBox(props: LinkProps) {
+  return <LinkAction key={props.path} {...props} />;
+}
 
-  const copy = async () => {
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), COPIED_MS);
-  };
-  const shareOrCopy = async () => {
-    if (share && typeof navigator.share === "function") {
+function LinkAction(props: LinkProps) {
+  const ready = useOnClient();
+  const url = ready ? absoluteUrl(location.origin, props.path) : "";
+  const participant = props.kind === "participant";
+  const label = participant ? "参加用リンク" : "幹事用リンク";
+  const shareable = ready && participant && typeof navigator.share === "function";
+  const [result, setResult] = useState<"idle" | "copied" | "manual" | "shared">("idle");
+  const manual = useRef<HTMLInputElement>(null);
+  async function activate() {
+    if (props.kind === "participant" && shareable) {
       try {
-        await navigator.share({ title: share.title, url });
+        await navigator.share({ title: props.title, url });
+        setResult("shared");
         return;
-      } catch (e) {
-        // 共有の画面を閉じただけなら何もしない。
-        if (e instanceof DOMException && e.name === "AbortError") return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
       }
     }
-    await copy();
-  };
-
+    try {
+      await navigator.clipboard.writeText(url);
+      setResult("copied");
+    } catch {
+      setResult("manual");
+      manual.current?.focus();
+      manual.current?.select();
+    }
+  }
   return (
-    <section aria-label={label} className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface py-1 pl-4 pr-1">
-        <Icon name={icon} className="size-5 shrink-0 text-muted" />
-        <span className="min-w-0 flex-1 truncate font-mono text-sm text-muted" translate="no">
-          {url}
-        </span>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          disabled={url === ""}
-          aria-label={`${label}を写す`}
-          className={`${iconButtonClass()} ${copied ? "text-ok" : "text-ink hover:bg-canvas"}`}
-        >
-          <Icon name={copied ? "done" : "copy"} />
-        </button>
-      </div>
-      {share && (
-        <button
-          type="button"
-          onClick={() => void shareOrCopy()}
-          disabled={url === ""}
-          className={buttonClass("primary")}
-        >
-          <Icon name={copied ? "done" : "share"} />
-          {share.button}
-        </button>
+    <section aria-label={label} className="flex flex-col gap-2">
+      <Heading level={2} icon={participant ? "participantLink" : "organizerLink"}>
+        {participant ? "参加用リンクの配布" : "幹事用リンクの控え"}
+      </Heading>
+      <button
+        type="button"
+        onClick={() => void activate()}
+        disabled={!ready}
+        className={buttonClass(participant ? "primary" : "secondary")}
+      >
+        <Icon name={shareable ? "share" : "copy"} />
+        {label}
+        {shareable ? "を配る" : "をコピー"}
+      </button>
+      <span role="status" className="text-sm font-bold empty:hidden">
+        {result === "copied" && label + "をコピー済み"}
+        {result === "manual" && label + "を手動でコピー"}
+        {result === "shared" && label + "を共有済み"}
+      </span>
+      {result === "manual" && (
+        <input
+          ref={(el) => {
+            manual.current = el;
+            if (el) {
+              el.focus();
+              el.select();
+            }
+          }}
+          readOnly
+          value={url}
+          aria-label={label}
+          onFocus={(e) => e.currentTarget.select()}
+          className={fieldClass()}
+        />
       )}
     </section>
   );

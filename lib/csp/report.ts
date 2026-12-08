@@ -7,7 +7,7 @@
  * - 指令: 方針（lib/csp/policy.ts）に載っているものと、その `-elem`・`-attr` だけ。知らない指令は報告ごと捨てる
  * - ブロック先: URL ならオリジンだけ、それ以外は決まった語（`inline`・`eval` …）、どちらでもなければ `other`
  * - 画面と違反元の場所: 自オリジンのときだけ、経路の形（`/o/[token]`）と行番号。クエリと実際のパスは残さない。
- *   共有リンクの値はパスに入り、DB にはハッシュしか置いていない（lib/request-error.ts と同じ考え）
+ *   共有リンクの値はパスに入り、DB にはハッシュしか置いていない（lib/access/request-error.ts と同じ考え）
  * - 拡張機能から出た違反は捨てる（アプリで直すものが無い）。1回の本文から読むのは `MAX_REPORTS` 件まで
  *
  * 読む形は `report-uri` の `{"csp-report": {…}}` と、Reporting API（`application/reports+json`）の配列の両方。

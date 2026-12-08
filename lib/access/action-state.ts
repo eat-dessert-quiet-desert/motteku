@@ -6,6 +6,7 @@ export type ActionState = { readonly ok: true; readonly message: string } | Fail
 
 export interface FailureState {
   readonly ok: false;
+  readonly outcomes?: readonly { readonly itemId: string; readonly saved: boolean }[];
   readonly message: string;
 }
 

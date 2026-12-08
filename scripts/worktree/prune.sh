@@ -69,7 +69,10 @@ keep() {
 # 消した（dry-run なら消す予定）なら 0、残したなら 1。
 remove_if_idle() {
   local label="$1" wt="$2" busy dirty
-  busy=$(wt_busy_pids "$wt" "$$")
+  if ! busy=$(wt_busy_pids "$wt" "$$"); then
+    keep "$label" "プロセスの一覧を取得できないため worktree を残した"
+    return 1
+  fi
   if [ -n "$busy" ]; then
     keep "$label" "worktree ${wt} の中でプロセスが動いている（PID: $(printf '%s' "$busy" | tr '\n' ' ')）"
     return 1

@@ -4,7 +4,9 @@
  * 欄の名前は lib/sheets/input.ts と揃える。
  */
 "use client";
-import { useState } from "react";
+import { FormResult } from "../Form.tsx";
+import { Icon } from "../Icon.tsx";
+import { useContext, useState } from "react";
 import { CLAIM_FIELDS } from "../../lib/sheets/input.ts";
 import { Stepper } from "../Stepper.tsx";
 import { ItemProgress } from "./ItemProgress.tsx";
@@ -22,7 +24,17 @@ export interface ClaimRow {
 
 export function ClaimRows({ items }: { items: readonly ClaimRow[] }) {
   // 決めかけの数（品目の id → 数）。触っていない品目は保存済みの自分の数のまま。
-  const [picked, setPicked] = useState<ReadonlyMap<string, number>>(new Map());
+  const result = useContext(FormResult);
+  const outcomes = result && !result.ok ? result.outcomes : undefined;
+  const [seen, setSeen] = useState(outcomes);
+  const [picked, setPicked] = useState<
+    ReadonlyMap<string, { quantity: number; expectedMine: number; revision: number }>
+  >(new Map());
+  if (outcomes && seen !== outcomes) {
+    setSeen(outcomes);
+    setPicked(new Map());
+  }
+  const status = new Map(outcomes?.map((r) => [r.itemId, r.saved]));
 
   return (
     <fieldset className="sheet-rows flex flex-col gap-2">
@@ -33,12 +45,15 @@ export function ClaimRows({ items }: { items: readonly ClaimRow[] }) {
           const others = item.claimed - item.mine;
           const max = item.required - others;
           // 画面を出し直して残りが減っていたら、決めかけの数を残りまでに丸める。
-          const quantity = Math.min(picked.get(item.id) ?? item.mine, max);
+          const draft = picked.get(item.id);
+          const quantity = Math.min(draft?.quantity ?? item.mine, max);
+          const saved = status.get(item.id);
           return (
             <li key={item.id}>
               <input type="hidden" name={CLAIM_FIELDS.itemId(i)} value={item.id} />
-              <input type="hidden" name={CLAIM_FIELDS.itemRevision(i)} value={item.revision} />
+              <input type="hidden" name={CLAIM_FIELDS.itemRevision(i)} value={draft?.revision ?? item.revision} />
               {max === 0 && <input type="hidden" name={CLAIM_FIELDS.itemQuantity(i)} value={0} />}
+              <input type="hidden" name={CLAIM_FIELDS.expectedMine(i)} value={draft?.expectedMine ?? item.mine} />
               <ItemProgress
                 name={item.name}
                 required={item.required}
@@ -53,11 +68,25 @@ export function ClaimRows({ items }: { items: readonly ClaimRow[] }) {
                       value={quantity}
                       min={0}
                       max={max}
-                      onChange={(n) => setPicked((p) => new Map(p).set(item.id, n))}
+                      onChange={(n) =>
+                        setPicked((p) =>
+                          new Map(p).set(item.id, {
+                            quantity: n,
+                            expectedMine: draft?.expectedMine ?? item.mine,
+                            revision: draft?.revision ?? item.revision,
+                          }),
+                        )
+                      }
                     />
                   )
                 }
               />
+              {saved !== undefined && (
+                <p role="status" className="flex items-center gap-2 text-sm font-bold">
+                  <Icon name={saved ? "done" : "failed"} className="size-4" />
+                  {item.name}：{saved ? "保存済み" : "数を確認"}
+                </p>
+              )}
             </li>
           );
         })}
