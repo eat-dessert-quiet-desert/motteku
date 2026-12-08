@@ -17,6 +17,7 @@ export async function openAsOrganizer(token: string): Promise<string> {
 
 export interface ParticipantEntry {
   readonly sheetId: string;
+  readonly key: string | null;
   /** このブラウザが持つ値で引けた参加者。まだ参加していなければ null。 */
   readonly participant: ParticipantRow | null;
 }
@@ -27,5 +28,5 @@ export async function openAsParticipant(token: string): Promise<ParticipantEntry
   const sheetId = await findSheetIdByParticipantToken(d, token);
   if (sheetId === null) notFound();
   const key = await readParticipantKey();
-  return { sheetId, participant: key === null ? null : await findParticipantByKey(d, sheetId, key) };
+  return { sheetId, key, participant: key === null ? null : await findParticipantByKey(d, sheetId, key) };
 }

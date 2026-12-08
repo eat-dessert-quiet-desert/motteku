@@ -5,10 +5,11 @@
  * API とビルド成果物は通さない。そこには next.config.ts の固定の CSP が付く（どのパスにも CSP は1本だけ。
  * tests/security-headers.test.ts）。
  */
-import { NextResponse } from "next/server";
+import { prepareParticipantCookie } from "./lib/access/participant-cookie.ts";
+import { type NextRequest, NextResponse } from "next/server";
 import { CSP_HEADER, contentSecurityPolicy, newNonce } from "./lib/csp/policy.ts";
 
-export function proxy(request: Request): NextResponse {
+export function proxy(request: NextRequest): NextResponse {
   const csp = contentSecurityPolicy({ nonce: newNonce(), dev: process.env.NODE_ENV === "development" });
   // 送り手が付けてきた CSP のリクエストヘッダを残すと、vinext がそちらの nonce を拾う。こちらの1本だけにする。
   const headers = new Headers(request.headers);
@@ -17,6 +18,7 @@ export function proxy(request: Request): NextResponse {
   headers.set(CSP_HEADER, csp);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set(CSP_HEADER, csp);
+  prepareParticipantCookie(request, response);
   return response;
 }
 

@@ -75,12 +75,3 @@ export async function participantView(
   const [sheet] = await db.select({ title: sheets.title }).from(sheets).where(eq(sheets.id, sheetId));
   return sheet === undefined ? null : { ...sheet, items: await itemRows(db, sheetId, participantId) };
 }
-
-/** 参加者がいま引き受けている数（品目の id → 数）。送られてきた数と比べ、変わった品目だけを書くために使う。 */
-export async function ownQuantities(db: Db, participantId: string): Promise<Map<string, number>> {
-  const rows = await db
-    .select({ itemId: claims.itemId, quantity: claims.quantity })
-    .from(claims)
-    .where(eq(claims.participantId, participantId));
-  return new Map(rows.map((r) => [r.itemId, r.quantity]));
-}

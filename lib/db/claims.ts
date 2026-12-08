@@ -36,7 +36,7 @@ export interface ClaimInput {
 }
 
 /** `setClaim` の1文。まとめて流す `saveClaims` と同じ文を使う。 */
-function claimWrite(db: Db, input: ClaimInput, now: number) {
+function claimWrite(db: Db, input: ClaimInput, now: number, expectedMine?: number) {
   const { itemId, itemRevision, participantId, quantity } = input;
   assertPositiveInt("quantity", quantity);
   assertPositiveInt("itemRevision", itemRevision);
@@ -44,6 +44,11 @@ function claimWrite(db: Db, input: ClaimInput, now: number) {
     .select({ total: sql`coalesce(sum(${claims.quantity}), 0)` })
     .from(claims)
     .where(and(eq(claims.itemId, itemId), ne(claims.participantId, participantId)));
+  // 応答だけ失った再送は、すでに希望数なら成立。他のタブが違う数を保存していれば断る。
+  const own = db
+    .select({ quantity: claims.quantity })
+    .from(claims)
+    .where(and(eq(claims.itemId, itemId), eq(claims.participantId, participantId)));
   return db
     .insert(claims)
     .select(
@@ -61,6 +66,7 @@ function claimWrite(db: Db, input: ClaimInput, now: number) {
         .where(
           and(
             eq(items.id, itemId),
+            expectedMine === undefined ? undefined : sql`coalesce((${own}), 0) in (${expectedMine}, ${quantity})`,
             eq(items.revision, itemRevision),
             eq(participants.id, participantId),
             sql`${items.required} >= ${quantity} + (${othersTotal})`,
@@ -82,21 +88,31 @@ function claimWrite(db: Db, input: ClaimInput, now: number) {
  */
 export async function saveClaims(
   db: Db,
-  input: {
-    participantId: string;
-    changes: readonly { readonly itemId: string; readonly itemRevision: number; readonly quantity: number }[];
-  },
+  input: { participantId: string; changes: readonly ClaimChange[] },
 ): Promise<boolean[]> {
-  const { participantId, changes } = input;
+  const [first, ...rest] = claimStatements(db, input.participantId, input.changes);
+  if (!first) return [];
+  return (await db.batch([first, ...rest])).map((r) => r.meta.changes > 0);
+}
+
+export type ClaimChange = Omit<ClaimInput, "participantId"> & { readonly expectedMine: number };
+
+/** 初参加でも既存の参加者でも同じ照合と書き込みを batch で使う。 */
+export function claimStatements(db: Db, participantId: string, changes: readonly ClaimChange[]) {
   const now = Date.now();
-  const [first, ...rest] = changes.map((c) =>
+  return changes.map((c) =>
     c.quantity === 0
-      ? db.delete(claims).where(and(eq(claims.itemId, c.itemId), eq(claims.participantId, participantId)))
-      : claimWrite(db, { ...c, participantId }, now),
+      ? db
+          .delete(claims)
+          .where(
+            and(
+              eq(claims.itemId, c.itemId),
+              eq(claims.participantId, participantId),
+              eq(claims.quantity, c.expectedMine),
+            ),
+          )
+      : claimWrite(db, { ...c, participantId }, now, c.expectedMine),
   );
-  if (first === undefined) return [];
-  const results = await db.batch([first, ...rest]);
-  return changes.map((c, i) => c.quantity === 0 || (results[i]?.meta.changes ?? 0) > 0);
 }
 
 /** 幹事が必要数を変える。既に引き受けられた数の合計を下回るとき、幹事が見た後に品目が直された（`revision` が違う）ときは書かずに false。 */

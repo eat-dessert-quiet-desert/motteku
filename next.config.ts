@@ -1,3 +1,4 @@
+import { FIXED_CSP, NOINDEX, SECURITY_HEADERS } from "./lib/csp/static-headers.ts";
 import type { NextConfig } from "next";
 
 /**
@@ -11,20 +12,6 @@ import type { NextConfig } from "next";
  *   ここの固定の CSP を重ねると vinext が nonce を拾えなくなる（lib/csp/policy.ts）。ここの CSP は proxy を通らない
  *   パス（API・ビルド成果物）にだけ付ける。どのパスにも CSP が1本だけ付くことは tests/security-headers.test.ts が見る
  */
-const SECURITY_HEADERS = [
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "no-referrer" },
-  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-];
-
-/** proxy を通らないパスの CSP。描画しないので、表示を壊さない指令と、スクリプトを一切許さない指令だけ。 */
-const FIXED_CSP = {
-  key: "Content-Security-Policy",
-  value: "default-src 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
-};
-
 const nextConfig: NextConfig = {
   // vinext では PageProps / LayoutProps の型（`vinext typegen`）だけが効き、Link の href の型は作られない。
   // href は lib/href.ts の関数だけで作る（docs/architecture.md「vinext が対応していないもの」）。
@@ -45,7 +32,7 @@ const nextConfig: NextConfig = {
       {
         // 表のページ（幹事用・参加用）と API を検索に載せない。載せるのはトップだけ（app/robots.ts・app/sitemap.ts）。
         source: "/:path+",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+        headers: [NOINDEX],
       },
     ]),
 };

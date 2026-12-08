@@ -78,7 +78,7 @@ function sameState(a: FieldState, b: FieldState): boolean {
   return a.value === b.value && a.checked === b.checked && a.options === b.options;
 }
 
-/** 送信直前に控えた入力欄1つ分。 */
+/** リセット直前に控えた入力欄1つ分。 */
 export interface KeptField {
   el: FieldLike;
   value: FieldState;

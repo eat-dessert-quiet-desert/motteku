@@ -51,6 +51,7 @@ function claimForm(rows: [string, string, string][], count = rows.length): FormD
   rows.forEach(([id, revision, quantity], i) => {
     fd.set(CLAIM_FIELDS.itemId(i), id);
     fd.set(CLAIM_FIELDS.itemRevision(i), revision);
+    fd.set(CLAIM_FIELDS.expectedMine(i), "0");
     fd.set(CLAIM_FIELDS.itemQuantity(i), quantity);
   });
   return fd;
@@ -69,8 +70,8 @@ describe("readClaimForm", () => {
       token: "t",
       displayName: "山田太郎",
       rows: [
-        { itemId: "a", itemRevision: 1, quantity: 2 },
-        { itemId: "b", itemRevision: 3, quantity: 0 },
+        { itemId: "a", itemRevision: 1, expectedMine: 0, quantity: 2 },
+        { itemId: "b", itemRevision: 3, expectedMine: 0, quantity: 0 },
       ],
     });
   });

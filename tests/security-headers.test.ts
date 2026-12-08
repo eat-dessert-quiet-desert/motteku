@@ -5,6 +5,9 @@
  * 画面の CSP は proxy.ts が付けるので、CSP だけは「proxy が通るか」と合わせて1本かを見る。
  * 見本のパスは app/ のページとルートから作るので、画面を足すと自動で見本に入る。
  */
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
+import viteConfig from "../vite.config.ts";
 import { matchHeaders } from "vinext/config/config-matchers";
 import { describe, expect, it, vi } from "vitest";
 import { matchesMiddleware } from "../node_modules/vinext/dist/server/middleware-matcher.js";
@@ -94,6 +97,30 @@ describe("セキュリティヘッダ", () => {
       path === "/api" || path.startsWith("/api/") || path === STATIC_ASSET
         ? { byProxy: false, fixed: FIXED_CSP["content-security-policy"] }
         : { byProxy: true, fixed: undefined },
+    );
+  });
+
+  it("クライアントビルドが Static Assets のヘッダーファイルを書き出す", async () => {
+    const built = await build({
+      configFile: false,
+      publicDir: false,
+      logLevel: "silent",
+      plugins: viteConfig.plugins?.filter((p) => p && "name" in p && p.name === "static-asset-headers") ?? [],
+      build: {
+        write: false,
+        assetsDir: "_next/static",
+        rolldownOptions: { input: fileURLToPath(new URL("../lib/time.ts", import.meta.url)) },
+      },
+    });
+    if (!("output" in built)) throw new Error("クライアントビルドの出力が無い");
+    const asset = built.output.find((o) => o.fileName === "_headers");
+    if (asset?.type !== "asset") throw new Error("配信用 _headers が無い");
+    const [path, ...lines] = String(asset.source).trimEnd().split("\n");
+    expect(path).toBe("/_next/static/*");
+    expect(lines.map((l) => l.trim().toLowerCase()).sort()).toEqual(
+      Object.entries({ ...SECURITY, ...FIXED_CSP, ...NOINDEX, "cache-control": "public, max-age=31536000, immutable" })
+        .map(([key, value]) => `${key}: ${value}`.toLowerCase())
+        .sort(),
     );
   });
 

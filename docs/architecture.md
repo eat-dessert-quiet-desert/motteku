@@ -49,7 +49,7 @@
 | 検索と共有のプレビュー（title・description・OGP）        | `lib/copy/site.ts`（全ページ共通。表のページはメタデータを書かない。`tests/share-preview.test.ts`）     | ある                     |
 | アクセス解析のビーコンを置く範囲                         | `app/(site)/layout.tsx` だけ（ルートレイアウトを `(site)`・`(sheets)` に分ける理由は `docs/deploy.md`） | ある                     |
 | 環境の定義（Workers と D1 の束縛・環境の一覧と選び方）   | `cloudflare.config.ts`（`ENVIRONMENTS`。使い方は `docs/deploy.md`）                                     | ある                     |
-| 例外の記録                                               | `instrumentation.ts` の `onRequestError` → `lib/request-error.ts`                                       | ある                     |
+| 例外の記録                                               | `instrumentation.ts` の `onRequestError` → `lib/access/request-error.ts`                                | ある                     |
 | JSON の読み取り（`any` に落とさない）                    | `lib/json.ts`                                                                                           | ある                     |
 | フォームの値の読み取り（上限・NUL の除去）               | `lib/forms.ts`                                                                                          | ある                     |
 | スクリプトの引数                                         | `scripts/lib/args.ts`                                                                                   | ある                     |

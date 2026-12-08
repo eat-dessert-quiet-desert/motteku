@@ -1,3 +1,6 @@
+import { connection } from "next/server";
+import { newLinkToken } from "../../lib/access/link-token.ts";
+import { CreateIntent } from "../../components/sheets/CreateIntent.tsx";
 import { ActionRow } from "../../components/ActionRow.tsx";
 import { TextField } from "../../components/TextField.tsx";
 import { Form } from "../../components/Form.tsx";
@@ -9,13 +12,15 @@ import { createSheet } from "../../lib/sheets/actions.ts";
 import { SHEET_FIELDS } from "../../lib/sheets/input.ts";
 
 /** 表を作る（幹事の入口）。登録は無く、作ると幹事のページへ移る。 */
-export default function Home() {
+export default async function Home() {
+  await connection();
   return (
     <>
       <Heading level={1} icon="sheet">
         持ち寄り表を作る
       </Heading>
       <Form action={createSheet} aria-label="表を作る" className="flex flex-col gap-6">
+        <CreateIntent initial={newLinkToken()} />
         <TextField
           name={SHEET_FIELDS.title}
           id="sheet-title"

@@ -6,22 +6,29 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type ActionState, failure } from "../access/action-state.ts";
-import { rememberParticipantKey } from "../access/participant-key.ts";
+import { findParticipantByKey } from "../access/participant-lookup.ts";
 import { openAsParticipant } from "../access/sheet-entry.ts";
-import { CLAIM_REJECTED, INVALID_INPUT, NAME_TAKEN } from "../copy/errors.ts";
+import { CLAIM_REJECTED, INVALID_INPUT, NAME_TAKEN, RELOAD_REQUIRED, CREATE_CHANGED } from "../copy/errors.ts";
 import { saveClaims } from "../db/claims.ts";
 import { db } from "../db/index.ts";
 import { organizerPath, participantPath } from "../href.ts";
-import { insertSheet } from "./create.ts";
-import { readClaimForm, readSheetForm } from "./input.ts";
-import { insertParticipant, removeParticipant } from "./join.ts";
-import { ownQuantities } from "./queries.ts";
+import { LINK_TOKEN_PATTERN } from "../access/link-token.ts";
+import { DifferentSheetInput, insertSheet } from "./create.ts";
+import { readClaimForm, readSheetForm, SHEET_FIELDS } from "./input.ts";
+import { joinWithClaims } from "./join.ts";
 
 export async function createSheet(formData: FormData): Promise<ActionState> {
   const input = readSheetForm(formData);
   if (input === null) return failure(INVALID_INPUT);
-  const { organizerToken } = await insertSheet(db(), input);
-  redirect(organizerPath(organizerToken));
+  const intent = formData.get(SHEET_FIELDS.intent);
+  if (typeof intent !== "string" || !LINK_TOKEN_PATTERN.test(intent)) return failure(RELOAD_REQUIRED);
+  try {
+    const { organizerToken } = await insertSheet(db(), input, intent);
+    redirect(organizerPath(organizerToken));
+  } catch (error) {
+    if (error instanceof DifferentSheetInput) return failure(CREATE_CHANGED);
+    throw error;
+  }
 }
 
 /**
@@ -31,32 +38,28 @@ export async function createSheet(formData: FormData): Promise<ActionState> {
 export async function claimItems(formData: FormData): Promise<ActionState> {
   const input = readClaimForm(formData);
   if (input === null) return failure(INVALID_INPUT);
-  const { sheetId, participant } = await openAsParticipant(input.token);
+  const { sheetId, participant, key } = await openAsParticipant(input.token);
+  if (!key) return failure(RELOAD_REQUIRED);
+  const changes = input.rows.filter((r) => r.quantity !== r.expectedMine);
   const d = db();
   const page = participantPath(input.token);
-
-  if (participant !== null) {
-    const before = await ownQuantities(d, participant.id);
-    const changes = input.rows.filter((r) => r.quantity !== (before.get(r.itemId) ?? 0));
-    const written = await saveClaims(d, { participantId: participant.id, changes });
-    return written.includes(false) ? rejected(page) : redirect(page);
+  let owner = participant;
+  let written: boolean[] | null = null;
+  if (owner === null) {
+    if (!input.displayName || !changes.length || changes.some((r) => r.expectedMine !== 0))
+      return failure(INVALID_INPUT);
+    written = await joinWithClaims(d, { sheetId, key, displayName: input.displayName, changes });
+    if (written === null) owner = await findParticipantByKey(d, sheetId, key);
   }
-
-  const changes = input.rows.filter((r) => r.quantity > 0);
-  if (input.displayName === "" || changes.length === 0) return failure(INVALID_INPUT);
-  const joined = await insertParticipant(d, { sheetId, displayName: input.displayName });
-  if (joined === null) return failure(NAME_TAKEN);
-  const written = await saveClaims(d, { participantId: joined.id, changes });
-  if (!written.includes(true)) {
-    await removeParticipant(d, { sheetId, participantId: joined.id });
-    return rejected(page);
+  if (written === null) {
+    if (owner === null) return failure(NAME_TAKEN);
+    written = await saveClaims(d, { participantId: owner.id, changes });
   }
-  await rememberParticipantKey(input.token, joined.key);
-  return written.includes(false) ? rejected(page) : redirect(page);
-}
-
-/** 先に埋まった。残りの数が変わっているので、同じ応答でページを描き直させる。 */
-function rejected(page: string): ActionState {
+  if (written.every(Boolean)) redirect(page);
   revalidatePath(page);
-  return failure(CLAIM_REJECTED);
+  return {
+    ok: false,
+    message: CLAIM_REJECTED,
+    outcomes: changes.map((change, i) => ({ itemId: change.itemId, saved: written[i] === true })),
+  };
 }

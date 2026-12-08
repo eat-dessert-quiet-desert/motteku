@@ -51,6 +51,24 @@ describe("ClaimRows", () => {
     expect(step(c, "減らす").disabled).toBe(true);
   });
 
+  it("一部だけ保存された結果を品目名と一緒に出し、競合した行は再操作できる", async () => {
+    const outcomes = [
+      { itemId: "a", saved: true },
+      { itemId: "b", saved: false },
+    ];
+    const c = await render(
+      <Form action={() => Promise.resolve({ ok: false, message: "品目を確認", outcomes })}>
+        <ClaimRows items={[row({ mine: 1, claimed: 1 }), row({ id: "b", name: "氷" })]} />
+        <SubmitButton icon="submit">直す</SubmitButton>
+      </Form>,
+    );
+    const submit = c.querySelector("button[type=submit]");
+    if (!(submit instanceof HTMLButtonElement)) throw new Error("送れない");
+    await userEvent.click(submit);
+    await vi.waitFor(() => expect(c.querySelectorAll("li")[0]?.textContent).toContain("炭：保存済み"));
+    expect(c.querySelectorAll("li")[1]?.textContent).toContain("氷：数を確認");
+  });
+
   it("直接入力と矢印・ボタンが同じ値を送り、入力途中の小数や範囲外を送らない", async () => {
     const c = await render(
       <form>

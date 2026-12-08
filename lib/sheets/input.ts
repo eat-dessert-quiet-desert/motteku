@@ -8,6 +8,7 @@ import { getRowCount, getStr, readDigits, TEXT_LIMITS } from "../forms.ts";
 /** 欄の名前。 */
 export const SHEET_FIELDS = {
   title: "title",
+  intent: "create-intent",
   /** 品目の行数（hidden）。 */
   rows: "rows",
   itemName: (i: number) => `item-${i}-name`,
@@ -53,6 +54,7 @@ export const CLAIM_FIELDS = {
   itemId: (i: number) => `item-${i}-id`,
   /** 画面に読み込んだ時点の品目の版（hidden）。 */
   itemRevision: (i: number) => `item-${i}-revision`,
+  expectedMine: (i: number) => `item-${i}-mine`,
   itemQuantity: (i: number) => `item-${i}-quantity`,
 } as const;
 
@@ -61,20 +63,30 @@ export interface ClaimFormInput {
   /** 空なら未入力。 */
   readonly displayName: string;
   /** 数が 0 の行は「引き受けない（取り消す）」。 */
-  readonly rows: readonly { readonly itemId: string; readonly itemRevision: number; readonly quantity: number }[];
+  readonly rows: readonly {
+    readonly itemId: string;
+    readonly itemRevision: number;
+    readonly expectedMine: number;
+    readonly quantity: number;
+  }[];
 }
 
 /** 読めなければ null（品目が1つも無い・版や数が範囲外）。 */
 export function readClaimForm(formData: FormData): ClaimFormInput | null {
-  const rows: { itemId: string; itemRevision: number; quantity: number }[] = [];
+  const rows: { itemId: string; itemRevision: number; expectedMine: number; quantity: number }[] = [];
+  const seen = new Set<string>();
   const count = getRowCount(formData, CLAIM_FIELDS.rows, MAX_ITEMS);
   for (let i = 0; i < count; i++) {
     const itemId = getStr(formData, CLAIM_FIELDS.itemId(i), { max: TEXT_LIMITS.short });
     const itemRevision = readDigits(getStr(formData, CLAIM_FIELDS.itemRevision(i)));
+    const expectedMine = readDigits(getStr(formData, CLAIM_FIELDS.expectedMine(i)));
+    if (expectedMine === null || expectedMine > REQUIRED_MAX) return null;
     const quantity = readDigits(getStr(formData, CLAIM_FIELDS.itemQuantity(i)));
     if (itemId === "" || itemRevision === null || itemRevision < 1) return null;
     if (quantity === null || quantity > REQUIRED_MAX) return null;
-    rows.push({ itemId, itemRevision, quantity });
+    if (seen.has(itemId)) return null;
+    seen.add(itemId);
+    rows.push({ itemId, itemRevision, expectedMine, quantity });
   }
   if (rows.length === 0) return null;
   return {

@@ -25,3 +25,9 @@ export async function hashLinkToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** フォームの乱数から用途を分けた幹事用リンクを得る。再送でも同じ値、逆向きには導けない。 */
+export async function organizerTokenFromIntent(intent: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("organizer:" + intent));
+  return base64url(new Uint8Array(hash, 0, TOKEN_BYTES));
+}
