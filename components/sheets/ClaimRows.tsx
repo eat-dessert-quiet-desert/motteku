@@ -1,5 +1,5 @@
 /**
- * 参加者が品目ごとに引き受ける数を決める行。埋まり具合は幹事のページと同じ行（ItemProgress）で見せ、右の − / ＋ で自分の数を決める。
+ * 参加者が品目ごとに引き受ける数を決める行。埋まり具合は幹事のページと同じ行（ItemProgress）で見せ、− / ＋ で自分の数を決める。
  * 増やせるのは残り（必要数 − ほかの参加者の分）まで。ほかの参加者で埋まった品目は、どちらも押せない。
  * 欄の名前は lib/sheets/input.ts と揃える。
  */
@@ -30,7 +30,8 @@ export function ClaimRows({ items }: { items: readonly ClaimRow[] }) {
       <input type="hidden" name={CLAIM_FIELDS.rows} value={items.length} />
       <ul className="flex flex-col gap-2">
         {items.map((item, i) => {
-          const max = item.required - (item.claimed - item.mine);
+          const others = item.claimed - item.mine;
+          const max = item.required - others;
           // 画面を出し直して残りが減っていたら、決めかけの数を残りまでに丸める。
           const quantity = Math.min(picked.get(item.id) ?? item.mine, max);
           return (
@@ -42,6 +43,7 @@ export function ClaimRows({ items }: { items: readonly ClaimRow[] }) {
                 name={item.name}
                 required={item.required}
                 claimed={item.claimed}
+                preview={others + quantity}
                 action={
                   <Stepper
                     label={`${item.name}を引き受ける数`}

@@ -4,7 +4,7 @@
  */
 
 export function fieldClass(): string {
-  return "h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-4 text-base text-ink placeholder:text-faint focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-invalid:border-danger";
+  return "h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-4 text-base text-ink placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 user-invalid:border-2 user-invalid:border-danger aria-invalid:border-2 aria-invalid:border-danger";
 }
 
 const BUTTON = {
