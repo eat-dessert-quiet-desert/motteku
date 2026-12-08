@@ -1,12 +1,13 @@
 /**
  * 表を作るフォームの品目の行。名前と必要数を1行に並べ、＋で行を足し、ゴミ箱で取り除く。
- * 必要数は − / ＋ で増減する（スマホで数字の鍵盤を出さずに済む）。欄の名前と上限は lib/sheets/input.ts と揃える。
+ * 必要数は − / ＋ で増減する（components/Stepper.tsx）。欄の名前と上限は lib/sheets/input.ts と揃える。
  */
 "use client";
 import { useState } from "react";
 import { MAX_ITEMS, REQUIRED_MAX, REQUIRED_MIN, SHEET_FIELDS } from "../../lib/sheets/input.ts";
-import { fieldClass, iconButtonClass } from "../field.ts";
+import { fieldClass } from "../field.ts";
 import { Icon } from "../Icon.tsx";
+import { Stepper } from "../Stepper.tsx";
 import { TEXT_LIMITS } from "../../lib/forms.ts";
 
 interface Row {
@@ -47,7 +48,13 @@ export function ItemRows() {
               className={fieldClass()}
             />
             <input type="hidden" name={SHEET_FIELDS.itemRequired(i)} value={row.required} />
-            <Stepper label={`品目${i + 1}の必要数`} value={row.required} onChange={(n) => setRequired(row.key, n)} />
+            <Stepper
+              label={`品目${i + 1}の必要数`}
+              value={row.required}
+              min={REQUIRED_MIN}
+              max={REQUIRED_MAX}
+              onChange={(n) => setRequired(row.key, n)}
+            />
             <button
               type="button"
               onClick={() => remove(row.key)}
@@ -70,38 +77,5 @@ export function ItemRows() {
         <Icon name="add" className="size-6 shrink-0" />
       </button>
     </fieldset>
-  );
-}
-
-function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
-  const step = `${iconButtonClass()} text-ink hover:bg-canvas disabled:opacity-30`;
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex h-12 shrink-0 items-center rounded-xl border border-line bg-surface px-1"
-    >
-      <button
-        type="button"
-        aria-label="減らす"
-        disabled={value <= REQUIRED_MIN}
-        onClick={() => onChange(value - 1)}
-        className={step}
-      >
-        <Icon name="decrease" className="size-4 shrink-0" />
-      </button>
-      <output aria-live="polite" className="w-7 text-center text-base font-bold tabular-nums">
-        {value}
-      </output>
-      <button
-        type="button"
-        aria-label="増やす"
-        disabled={value >= REQUIRED_MAX}
-        onClick={() => onChange(value + 1)}
-        className={step}
-      >
-        <Icon name="add" className="size-4 shrink-0" />
-      </button>
-    </div>
   );
 }

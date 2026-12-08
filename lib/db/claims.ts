@@ -23,19 +23,28 @@ function assertPositiveInt(name: string, n: number): void {
  *
  * 引き受けの行は版を持たない。直せるのはその参加者だけで（参加者の値はそのブラウザだけが持つ）、他人の入力を上書きしないため。
  */
-export async function setClaim(
-  db: Db,
-  input: { itemId: string; itemRevision: number; participantId: string; quantity: number },
-): Promise<boolean> {
+export async function setClaim(db: Db, input: ClaimInput): Promise<boolean> {
+  const result = await claimWrite(db, input, Date.now()).run();
+  return result.meta.changes > 0;
+}
+
+export interface ClaimInput {
+  readonly itemId: string;
+  readonly itemRevision: number;
+  readonly participantId: string;
+  readonly quantity: number;
+}
+
+/** `setClaim` の1文。まとめて流す `saveClaims` と同じ文を使う。 */
+function claimWrite(db: Db, input: ClaimInput, now: number) {
   const { itemId, itemRevision, participantId, quantity } = input;
   assertPositiveInt("quantity", quantity);
   assertPositiveInt("itemRevision", itemRevision);
-  const now = Date.now();
   const othersTotal = db
     .select({ total: sql`coalesce(sum(${claims.quantity}), 0)` })
     .from(claims)
     .where(and(eq(claims.itemId, itemId), ne(claims.participantId, participantId)));
-  const result = await db
+  return db
     .insert(claims)
     .select(
       db
@@ -61,9 +70,33 @@ export async function setClaim(
     .onConflictDoUpdate({
       target: [claims.itemId, claims.participantId],
       set: { quantity, updatedAt: new Date(now) },
-    })
-    .run();
-  return result.meta.changes > 0;
+    });
+}
+
+/**
+ * 参加者が複数の品目の数をまとめて決める。`quantity` が 0 の品目は引き受けを取り消す（行を消す）。
+ * 品目ごとに書けたかを、渡した順で返す。書けなかった品目（`setClaim` と同じ理由）があっても、ほかの品目は書く。
+ *
+ * D1 の batch で1往復にする（品目の数だけ往復すると、無料プランの1リクエストあたりの問い合わせの上限に近づく）。
+ * 判定は品目ごとの1文の `WHERE` にあるので、まとめても割り込まれない。取り消しは残りを増やすだけなので、版を見ずに通す。
+ */
+export async function saveClaims(
+  db: Db,
+  input: {
+    participantId: string;
+    changes: readonly { readonly itemId: string; readonly itemRevision: number; readonly quantity: number }[];
+  },
+): Promise<boolean[]> {
+  const { participantId, changes } = input;
+  const now = Date.now();
+  const [first, ...rest] = changes.map((c) =>
+    c.quantity === 0
+      ? db.delete(claims).where(and(eq(claims.itemId, c.itemId), eq(claims.participantId, participantId)))
+      : claimWrite(db, { ...c, participantId }, now),
+  );
+  if (first === undefined) return [];
+  const results = await db.batch([first, ...rest]);
+  return changes.map((c, i) => c.quantity === 0 || (results[i]?.meta.changes ?? 0) > 0);
 }
 
 /** 幹事が必要数を変える。既に引き受けられた数の合計を下回るとき、幹事が見た後に品目が直された（`revision` が違う）ときは書かずに false。 */

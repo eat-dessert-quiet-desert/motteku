@@ -1,7 +1,7 @@
 import { eq, sum } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "../testing/d1.ts";
-import { setClaim, setRequired } from "./claims.ts";
+import { saveClaims, setClaim, setRequired } from "./claims.ts";
 import { isUniqueViolation } from "./errors.ts";
 import { claims, items, participants, sheets } from "./schema.ts";
 
@@ -110,6 +110,48 @@ describe("引き受け（setClaim）", () => {
     await expect(claim(item, "y", 0)).rejects.toThrow(RangeError);
     await expect(claim(item, "y", 1.5)).rejects.toThrow(RangeError);
     await expect(claim({ id: "x", revision: 0 }, "y", 1)).rejects.toThrow(RangeError);
+  });
+});
+
+describe("まとめて決める（saveClaims）", () => {
+  /** 同じ表に品目をもう1つ足す。 */
+  async function addItem(sheetId: string, required: number) {
+    const [item] = await t.db.insert(items).values({ sheetId, name: "お茶", required, position: 1 }).returning();
+    if (item === undefined) throw new Error("品目が作れない");
+    return item;
+  }
+  const change = (item: { id: string; revision: number }, quantity: number) => ({
+    itemId: item.id,
+    itemRevision: item.revision,
+    quantity,
+  });
+
+  it("書けた品目は残し、先に埋まった品目だけ書かない", async () => {
+    const { sheet, item, ps } = await seed(2, 2);
+    const tea = await addItem(sheet.id, 6);
+    const [a, b] = ps;
+    if (a === undefined || b === undefined) throw new Error("参加者が足りない");
+    expect(await claim(item, a.id, 2)).toBe(true);
+    expect(await saveClaims(t.db, { participantId: b.id, changes: [change(item, 1), change(tea, 4)] })).toEqual([
+      false,
+      true,
+    ]);
+    expect([await claimedTotal(item.id), await claimedTotal(tea.id)]).toEqual([2, 4]);
+  });
+
+  it("0 は自分の引き受けだけを取り消し、残りが戻る", async () => {
+    const { item, ps } = await seed(3, 2);
+    const [a, b] = ps;
+    if (a === undefined || b === undefined) throw new Error("参加者が足りない");
+    expect(await saveClaims(t.db, { participantId: a.id, changes: [change(item, 2)] })).toEqual([true]);
+    expect(await claim(item, b.id, 1)).toBe(true);
+    expect(await saveClaims(t.db, { participantId: a.id, changes: [change(item, 0)] })).toEqual([true]);
+    const rows = await t.db.select().from(claims).where(eq(claims.itemId, item.id));
+    expect(rows.map((r) => [r.participantId, r.quantity])).toEqual([[b.id, 1]]);
+  });
+
+  it("変更が無ければ何も流さない", async () => {
+    expect(await saveClaims(t.db, { participantId: "x", changes: [] })).toEqual([]);
   });
 });
 

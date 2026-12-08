@@ -13,6 +13,7 @@ import {
   Send,
   Share2,
   Trash2,
+  User,
   Users,
   X,
   type LucideIcon,
@@ -43,6 +44,8 @@ export const ICONS = {
   organizerLink: KeyRound,
   /** 参加用リンク（配るもの）。 */
   participantLink: Users,
+  /** 参加者（自分の表示名）。 */
+  participant: User,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

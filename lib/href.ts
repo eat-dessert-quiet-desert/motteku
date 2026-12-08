@@ -11,7 +11,7 @@ export function organizerPath(token: string): string {
   return `/o/${encodeURIComponent(token)}`;
 }
 
-/** 参加者のページ（#40 で作る）。配るリンク。 */
+/** 参加者のページ（app/(sheets)/s/[token]）。配るリンク。参加者の値の Cookie もこのパスに絞る（lib/access/participant-key.ts）。 */
 export function participantPath(token: string): string {
   return `/s/${encodeURIComponent(token)}`;
 }

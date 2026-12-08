@@ -11,3 +11,9 @@ export const RELOAD_REQUIRED = "再読み込みしてから送ってください
 
 /** 入力が足りない・形が合わない（ブラウザの検査を外した送信など）。 */
 export const INVALID_INPUT = "入力を確かめてください";
+
+/** 引き受けようとした数が、ほかの参加者に先に埋められていた（または幹事が品目を直した）。画面は出し直してある。 */
+export const CLAIM_REJECTED = "先に埋まった品目があります";
+
+/** 同じ表に同じ表示名の参加者がいる。 */
+export const NAME_TAKEN = "その表示名は使われています";

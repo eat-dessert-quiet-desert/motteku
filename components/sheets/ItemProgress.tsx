@@ -1,10 +1,21 @@
 /**
  * 品目1つの埋まり具合。数字（引き受けた数 / 必要数）と横棒で見せ、埋まったら色とアイコンで分かるようにする。
- * 参加者のページ（#40）でも同じ行を使う。
+ * 幹事のページと参加者のページで同じ行を使う。参加者のページは、行の右に自分の数を決める操作（`action`）を載せる。
  */
+import type { ReactNode } from "react";
 import { Icon } from "../Icon.tsx";
 
-export function ItemProgress({ name, required, claimed }: { name: string; required: number; claimed: number }) {
+export function ItemProgress({
+  name,
+  required,
+  claimed,
+  action,
+}: {
+  name: string;
+  required: number;
+  claimed: number;
+  action?: ReactNode;
+}) {
   const full = claimed >= required;
   const ratio = Math.min(claimed / required, 1);
   return (
@@ -16,6 +27,7 @@ export function ItemProgress({ name, required, claimed }: { name: string; requir
           {claimed}
           <span className="text-muted"> / {required}</span>
         </span>
+        {action}
       </div>
       <div
         role="progressbar"

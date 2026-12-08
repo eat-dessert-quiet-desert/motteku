@@ -1,5 +1,5 @@
 /**
- * 表を作るフォームの値を読む。画面（components/sheets/ItemRows.tsx）と欄の名前・上限をここで揃える。
+ * 表を作るフォームと引き受けのフォームの値を読む。画面（components/sheets/ItemRows.tsx・ClaimRows.tsx）と欄の名前・上限をここで揃える。
  *
  * ブラウザの検査（required・min・max）を外した送信も来る前提で、サーバーでも同じ線で切る。
  */
@@ -40,4 +40,52 @@ export function readSheetForm(formData: FormData): SheetInput | null {
     items.push({ name, required });
   }
   return items.length === 0 ? null : { title, items };
+}
+
+/** 引き受けのフォームの欄の名前。 */
+export const CLAIM_FIELDS = {
+  /** 参加用リンクの値（hidden）。 */
+  token: "token",
+  /** 表示名。参加した後のフォームには無い。 */
+  displayName: "display-name",
+  /** 品目の行数（hidden）。 */
+  rows: "rows",
+  itemId: (i: number) => `item-${i}-id`,
+  /** 画面に読み込んだ時点の品目の版（hidden）。 */
+  itemRevision: (i: number) => `item-${i}-revision`,
+  itemQuantity: (i: number) => `item-${i}-quantity`,
+} as const;
+
+export interface ClaimFormInput {
+  readonly token: string;
+  /** 空なら未入力。 */
+  readonly displayName: string;
+  /** 数が 0 の行は「引き受けない（取り消す）」。 */
+  readonly rows: readonly { readonly itemId: string; readonly itemRevision: number; readonly quantity: number }[];
+}
+
+/** 読めなければ null（品目が1つも無い・版や数が範囲外）。 */
+export function readClaimForm(formData: FormData): ClaimFormInput | null {
+  const rows: { itemId: string; itemRevision: number; quantity: number }[] = [];
+  const count = getRowCount(formData, CLAIM_FIELDS.rows, MAX_ITEMS);
+  for (let i = 0; i < count; i++) {
+    const itemId = getStr(formData, CLAIM_FIELDS.itemId(i), { max: TEXT_LIMITS.short });
+    const itemRevision = readDigits(getStr(formData, CLAIM_FIELDS.itemRevision(i)));
+    const quantity = readDigits(getStr(formData, CLAIM_FIELDS.itemQuantity(i)));
+    if (itemId === "" || itemRevision === null || itemRevision < 1) return null;
+    if (quantity === null || quantity > REQUIRED_MAX) return null;
+    rows.push({ itemId, itemRevision, quantity });
+  }
+  if (rows.length === 0) return null;
+  return {
+    token: getStr(formData, CLAIM_FIELDS.token, { max: TEXT_LIMITS.short }),
+    displayName: getStr(formData, CLAIM_FIELDS.displayName, { max: TEXT_LIMITS.short }),
+    rows,
+  };
+}
+
+/** 数字だけの並びを 0 以上の整数にする。空・符号・小数・指数は null（`Number("")` が 0 になるのを通さない）。 */
+function readDigits(raw: string): number | null {
+  if (!/^\d{1,15}$/.test(raw)) return null;
+  return Number(raw);
 }

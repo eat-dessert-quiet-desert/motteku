@@ -1,9 +1,11 @@
 /**
- * ページの入口で、リンクの値から「どの表を、幹事として開くか」を決める1箇所（docs/architecture.md「同じ判断を1箇所で決める」）。
+ * ページと書き込みの入口で、リンクの値から「どの表を、幹事・参加者のどちらとして開くか」を決める1箇所（docs/architecture.md「同じ判断を1箇所で決める」）。
  * 見つからなければ `notFound()`。無い表と値の違う表を見分けさせない。
  */
 import { notFound } from "next/navigation";
 import { db } from "../db/index.ts";
+import { readParticipantKey } from "./participant-key.ts";
+import { findParticipantByKey, findSheetIdByParticipantToken, type ParticipantRow } from "./participant-lookup.ts";
 import { findSheetIdByOrganizerToken } from "./sheet-lookup.ts";
 
 /** 幹事のページの入口。表の id を返し、無ければ 404。 */
@@ -11,4 +13,19 @@ export async function openAsOrganizer(token: string): Promise<string> {
   const id = await findSheetIdByOrganizerToken(db(), token);
   if (id === null) notFound();
   return id;
+}
+
+export interface ParticipantEntry {
+  readonly sheetId: string;
+  /** このブラウザが持つ値で引けた参加者。まだ参加していなければ null。 */
+  readonly participant: ParticipantRow | null;
+}
+
+/** 参加者のページと引き受けの書き込みの入口。表が無ければ 404。誰として開いたかは、このブラウザが持つ値で決める。 */
+export async function openAsParticipant(token: string): Promise<ParticipantEntry> {
+  const d = db();
+  const sheetId = await findSheetIdByParticipantToken(d, token);
+  if (sheetId === null) notFound();
+  const key = await readParticipantKey();
+  return { sheetId, participant: key === null ? null : await findParticipantByKey(d, sheetId, key) };
 }
