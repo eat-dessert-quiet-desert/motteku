@@ -63,3 +63,28 @@ export const claims = sqliteTable(
     index("claims_participant_id").on(t.participantId),
   ],
 );
+
+/**
+ * CSP の違反の報告（lib/csp/）。「日（JST）・指令・ブロック先・画面・違反元の場所」が同じなら1行にまとめ、回数（hits）を足す。
+ * 受け口は誰でも撃てるので、値は lib/csp/report.ts で語彙を絞ってから入れ、新しい行は1日の上限まで（lib/csp/store.ts）。
+ */
+export const cspReports = sqliteTable(
+  "csp_reports",
+  {
+    id: primaryId(),
+    /** JST の暦日（"YYYY-MM-DD"。lib/time.ts の `jstDayKey()`）。 */
+    day: text("day").notNull(),
+    directive: text("directive").notNull(),
+    blocked: text("blocked").notNull(),
+    /** 違反が起きた画面の経路の形（`/o/[token]`）。自オリジンでなければ `external`。 */
+    page: text("page").notNull(),
+    /** 違反元の場所（経路の形かビルド成果物のパスと行番号）。自オリジンでなければ空文字。 */
+    source: text("source").notNull(),
+    hits: integer("hits").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    check("csp_reports_hits_positive", sql`${t.hits} > 0`),
+    uniqueIndex("csp_reports_key").on(t.day, t.directive, t.blocked, t.page, t.source),
+  ],
+);

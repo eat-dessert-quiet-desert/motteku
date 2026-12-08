@@ -41,6 +41,31 @@ Cloudflare のアカウント・D1 の作成・デプロイは運営者（人）
 - 例外は `instrumentation.ts` の `onRequestError` が1行の JSON（`"event":"request_error"`）で書き、Workers Logs に残る（`observability.enabled`）。ダッシュボードの Workers → `motteku` → Observability で `request_error` を引ける。
 - 共有リンクの値は URL のパスに入る。DB にはハッシュしか置いていないので、ログにも値を残さない。記録は経路の形（`/o/[token]`）だけを書き、リクエストごとの記録（invocation logs）は切ってある。Observability の一覧に `/o/` の後ろの値が出ていないことを確かめる。
 
+### 画面の CSP（nonce と違反の報告）
+
+画面の CSP は `proxy.ts` がリクエストごとに nonce を付け、いまは Report-Only（`lib/csp/policy.ts` の `ENFORCED`）。手元の起動で付いても、置き場によっては描画に nonce が届かない落とし穴がある（仕様 auth-security の AS18）ので、デプロイ先で数える。
+
+1. nonce の数を数える。`<script>` の数と、そのうち nonce の付いた数が同じであること（`<本番の URL>` は手元で置き換える）:
+
+   ```bash
+   curl -s -D /dev/stderr '<本番の URL>/' -o page.html 2>&1 | grep -i '^content-security-policy'
+   echo "script: $(grep -o '<script' page.html | wc -l) nonce: $(grep -o '<script[^>]*nonce=' page.html | wc -l)"
+   ```
+
+   CSP のヘッダは `content-security-policy-report-only` の1本だけで、`/api/hello` には固定の `content-security-policy` の1本だけが付く。
+
+2. 本番の画面で、表を作る・幹事用リンクで開く・参加用リンクで開いて引き受ける、を一通り行う。
+3. 報告を引く（`csp_reports`。同じ日・同じ違反は1行で `hits` が回数、新しい行は1日50行まで）:
+
+   ```bash
+   pnpm exec cf d1 query <本番の D1 の id> --sql "select day, directive, blocked, page, source, hits from csp_reports order by day desc, hits desc limit 50"
+   ```
+
+   - `source` が空の行は、拡張機能の差し込みなど自オリジンの外から出た違反で、アプリで直すものが無い
+   - `source` が付く行（自オリジンのページ・ビルド成果物から出た違反）は、方針か画面のどちらかを直す
+
+4. 1〜2週間、`source` の付く行が出ないことを見てから、`ENFORCED` を true にして止める側へ移す（`frame-ancestors` もそのとき載る）。戻すときは false に戻すだけ。
+
 ### 本番の秘密
 
 - いまは secret が1つも無い。足すときは `cf workers secrets update`（ask）で入れる。Cloudflare は入れた値を API でもダッシュボードでも返さない（`cf workers secrets get` が返すのは名前と種類だけ）ので、本番の値をエージェントが読む口は無い。
