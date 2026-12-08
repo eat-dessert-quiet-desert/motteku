@@ -18,6 +18,10 @@ const REVISION_FILE = "lib/db/revision.ts";
 /** 版を持たずに UPDATE・upsert してよい表（schema の export 名 → 理由）。 */
 export const UNVERSIONED: ReadonlyMap<string, string> = new Map([
   [
+    "cspReports",
+    "画面から直す表ではない。ブラウザの違反の報告の回数を SQL 側で足すだけで、読んでから書き戻す値が無い（lib/csp/store.ts）",
+  ],
+  [
     "claims",
     "参加者が自分の行だけを直す（参加者の値はそのブラウザだけが持つ）。幹事が直した品目の版は setClaim が同じ文の WHERE で見る",
   ],

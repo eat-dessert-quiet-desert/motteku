@@ -3,7 +3,7 @@
  *
  * - 本体は `runSeed(db)`。scripts/db/seed.db.test.ts も同じ関数を流し、制約が許す形の端（scripts/db/seed-shapes.ts）を数える
  * - 入口が開くのは作業場所の手元の D1 だけ。Miniflare は Cloudflare の資源に繋がないので、本番へは流れない（本番へ seed は流さない）
- * - 書き込みはアプリの書き込み口（insertSheet・setRequired・setClaim）を通し、アプリが作らない行を作らない。
+ * - 書き込みはアプリの書き込み口（insertSheet・setRequired・setClaim・recordCspViolations）を通し、アプリが作らない行を作らない。
  *   参加者を作る口はまだ無い（#40）ので、そこだけ直に書く
  * - 流すたびに表を足す（消さない）。幹事用リンクの値は DB に残らないので、ここで出すパスから開く
  */
@@ -11,6 +11,7 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { LOCAL_D1_ID } from "../../cloudflare.config.ts";
 import { hashLinkToken, newLinkToken } from "../../lib/access/link-token.ts";
 import { findSheetIdByOrganizerToken } from "../../lib/access/sheet-lookup.ts";
+import { recordCspViolations } from "../../lib/csp/store.ts";
 import { setClaim, setRequired } from "../../lib/db/claims.ts";
 import { connect, type Db } from "../../lib/db/client.ts";
 import { participants } from "../../lib/db/schema.ts";
@@ -89,6 +90,10 @@ export async function runSeed(db: Db): Promise<SeededSheet[]> {
 
   // 配ったばかりの表: 参加者も引き受けも無い。
   const picnic = await createSheet(db, { title: "花見", items: [{ name: "敷物", required: 1 }] });
+
+  // CSP の違反の報告（Report-Only）: 同じ違反が2回来て回数が足された行。
+  const inline = { directive: "script-src-elem", blocked: "inline", page: "/o/[token]", source: "" };
+  await recordCspViolations(db, [inline, inline]);
   return [bbq.seeded, picnic.seeded];
 }
 
