@@ -66,3 +66,4 @@
 - **走査テストを別の層（`isolate: false`）に分けない。** 本数が少なく、分けても速くならない。数百本になって遅くなったら分ける。
 - **lint-staged は `--no-stash` で回す。** 既定では退避を `git stash` に積むが、stash は全 worktree で共有している（別の場所の pop が他人の退避を当てる）。代わりに、一部だけ stage したファイルは整形の結果ごと stage される。
 - **shell の層はゲートで毎回全部回す。** 本数が少なく短時間で終わる。
+- **型の生成（`pnpm typegen`）は、型情報を読む工程が毎回自分で流す。** 生成物（`lib/eslint/generated-types.ts` の一覧）は gitignore 済みで、無いまま lint を流すと Workers の束縛を読む箇所が no-unsafe-\* で数十件落ちる。`pnpm typecheck` と `pnpm lint` は先に生成するので、単独で流しても順番に依らず、束縛や画面のファイルを変えた後も古い型を読まない（1回 1〜2秒）。`pnpm lint` を通らない lint-staged とエディタの分は worktree の用意で作り、eslint を直に呼んで生成物が無ければ `eslint.config.mjs` が足りないファイルを出す。

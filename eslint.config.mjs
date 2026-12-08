@@ -6,6 +6,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import { missingGeneratedTypesNotice } from "./lib/eslint/generated-types.ts";
 import { MAX_LINES_LEDGER } from "./lib/eslint/max-lines-ledger.ts";
 import { MAX_LINES, maxLinesRule } from "./lib/eslint/max-lines.ts";
 import {
@@ -21,6 +22,10 @@ import {
   UI_OWNERS,
   UI_PARTS,
 } from "./lib/eslint/restricted-syntax.ts";
+
+// 型の生成物が無いまま直に呼ばれたら、何が足りないかを先に出す（テストが設定だけを読むときは黙る）。
+const notice = process.env.VITEST ? "" : missingGeneratedTypesNotice(import.meta.dirname);
+if (notice !== "") console.error(notice);
 
 const TS = "**/*.{ts,tsx,mts}";
 const TESTS = ["**/*.test.ts", "**/*.test.tsx"];
