@@ -14,7 +14,6 @@
 | PR 前に押す項目を見せる                 | 警告の段 `.claude/hooks/checks/verify-before-pr.ts`（止めない）        | `--body` で本文を渡し、テンプレートの項目を見ずに PR を作る        |
 | dev サーバーの立てっぱなしの見張り      | Stop フック `.claude/hooks/stop/dev-server-left-running.ts`            | URL を渡すために立てたまま終わる                                   |
 | dev サーバーを止める口                  | `pnpm dev:stop`（`scripts/dev-stop.ts`）                               | 止めるとき `pkill` で別の作業場所や人の画面を巻き込む              |
-| 本番を開かせない                        | PreToolUse `.claude/hooks/checks/prod-browser.ts`                      | ログイン無しで書き込める本番の表を変える                           |
 | 画像とスナップショット                  | `.gitignore`・settings の deny                                         | 画像のコミット（履歴から消せない）・文脈の食い潰し                 |
 
 照合（ブラウザの見分け・自分の子孫か）は `scripts/lib/mcp-browser.ts` の1箇所で、見張りと掃除口が同じ関数を読む。dev サーバーの見分けは `scripts/lib/dev-server.ts` で、子孫の見分けは同じ関数を使う。
@@ -28,10 +27,9 @@
 
 ## Codex の設定
 
-- 確認する worktree を信頼済みのプロジェクトとして開く。`pnpm install --frozen-lockfile` で固定版の MCP が入り、初回は `pnpm exec playwright-mcp install-browser chromium-headless-shell` で対応するブラウザを入れる。新しいセッションで `/mcp` を開き、`playwright` の接続を確認する。
+- 確認する worktree を信頼済みのプロジェクトとして開く。`pnpm install --frozen-lockfile` で固定版の MCP が入り、初回は `pnpm exec playwright-mcp install-browser chromium-headless-shell` で対応するブラウザを入れる。`/mcp` で `playwright` の接続を確認する。接続済みなら開いているスレッドでそのまま使える。
 - 起動時に `scripts/lib/playwright-mcp.json` を直接読む。Claude Code の設定の初期値もこのファイルにある。`--isolated` で接続ごとに Cookie とローカルストレージが分かれ、`browser_close` でその接続の状態を破棄する。
 - 閉じ忘れの Stop フックは Codex では素通りする。`pnpm mcp:reap --browsers` が探すのは永続プロファイルで、一時プロファイルは対象外。操作が失敗したときも同じセッションで `browser_close` を呼ぶ。
-- 信頼済みの PreToolUse は `mcp__playwright__*` の引数を既存の本番判定に渡す。ローカルの Codex CLI で、ダミーの本番ホスト名をページ内検索の語に渡し、ツールの実行前に拒否されることを確認した。代替の Codex ブラウザはこのフックの対象外。
 
 ## Claude Code の永続プロファイルは作業場所ごと
 
@@ -85,9 +83,6 @@
 
 テキスト欄とボタン以外で「押しても再現しない」を不具合の否定に使わない。押しても何も起きないときは開き直してから押し直す。
 
-## 本番
+## 本番の確認
 
-- motteku の表はログインが無く、参加用・幹事用のリンクを開けば書き込める。本番のリンクを押すと実在の集まりの表が変わる。
-- 判定は道具の名前でなく引数の文字列（入れ子も）で行う。`browser_evaluate` の `location.href` や `browser_network_request` からも届くため。
-- 本番は `motteku.<サブドメイン>.workers.dev` と、付けたら独自ドメイン（`checks/prod-browser.ts` の一覧に足す）。プレビュー（`<別名>-motteku.…`）は通す。
-- 止め方は `deny`。人が起動時に `CLAUDE_ALLOW_PROD_BROWSER=1` を付けたセッションだけ通す。仕様は人の確認（`ask`）と「最初の承認を覚える」を勧めるが、本番がまだ無く、このリポジトリのフックは `allow` を返さない作法なので、本番を見る用が出てから決め直す。
+Claude Code と Codex は、手元・プレビュー・本番で同じブラウザ設定を使う。本番確認を依頼されたら通常のセッションで始められる。検証用の表と共有リンクの扱いは skill `verify-ui` の「確認先を開く」に従う。

@@ -1,11 +1,9 @@
 /**
- * 画面の確認のブラウザ（仕様 playwright）の純粋な部分: MCP の設定・ブラウザの照合・閉じ忘れの判定・本番の判定・
+ * 画面の確認のブラウザ（仕様 playwright）の純粋な部分: MCP の設定・ブラウザの照合・閉じ忘れの判定・
  * 設定と指示書の形。プロセスを起こして確かめるものは browser.shell.test.ts。
  */
 import { describe, expect, it } from "vitest";
 import { browserLeftOpen, lastPlaywrightUse } from "../../.claude/hooks/stop/browser-left-open.ts";
-import { isProdHost, prodHostsIn, WORKER_NAME } from "../../.claude/hooks/checks/prod-browser.ts";
-import cloudflareConfig from "../../cloudflare.config.ts";
 import {
   elapsedMinutes,
   isDescendant,
@@ -223,40 +221,13 @@ describe("閉じ忘れの判定", () => {
   });
 });
 
-describe("本番の判定", () => {
-  it("Worker の名前は cloudflare.config.ts と同じ", () => {
-    // 設定は mode で環境を選ぶ関数。本番の評価は .env の値を要るので、手元の評価で名前を見る（名前は環境で変えない）。
-    expect(JSON.stringify(cloudflareConfig({ mode: undefined, isPreview: false }))).toContain(
-      `"name":"${WORKER_NAME}"`,
-    );
-  });
-
-  it("本番の形だけに当たり、プレビュー・手元・別の Worker は通す", () => {
-    expect(isProdHost("motteku.example.workers.dev")).toBe(true);
-    expect(isProdHost("MOTTEKU.Example.workers.dev")).toBe(true);
-    expect(isProdHost("pr-12-motteku.example.workers.dev")).toBe(false);
-    expect(isProdHost("0f1e2d3c-motteku.example.workers.dev")).toBe(false);
-    expect(isProdHost("localhost")).toBe(false);
-    expect(isProdHost("motteku-dev.example.workers.dev")).toBe(false);
-    expect(isProdHost("motteku.example.workers.dev.evil.test")).toBe(false);
-  });
-
-  it("引数の入れ子からホストを拾う", () => {
-    expect(
-      prodHostsIn({
-        function: "() => { location.href = 'https://motteku.example.workers.dev/l/abc' }",
-        nested: [{ url: "http://localhost:5173" }],
-      }),
-    ).toEqual(["motteku.example.workers.dev"]);
-    expect(prodHostsIn({ url: "https://pr-1-motteku.example.workers.dev/" })).toEqual([]);
-  });
-});
-
 describe("設定と指示書", () => {
   const s = settings() as ReturnType<typeof settings> & { enabledPlugins?: Record<string, boolean> };
 
-  it("browser_close は確認なしで通し、スナップショットと画像の Read は塞ぐ", () => {
-    expect(s.permissions.allow).toContain("mcp__playwright__browser_close");
+  it("画面確認で使う移動・入力・クリック・終了は確認なしで通し、スナップショットと画像の Read は塞ぐ", () => {
+    for (const tool of ["resize", "navigate", "find", "evaluate", "fill_form", "type", "click", "close"]) {
+      expect(s.permissions.allow).toContain(`mcp__playwright__browser_${tool}`);
+    }
     expect(s.permissions.deny).toEqual(
       expect.arrayContaining(["Read(/screenshots/**)", "Read(/**/.playwright-mcp/**)"]),
     );
