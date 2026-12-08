@@ -14,7 +14,31 @@ const DIR = mkdtempSync(join(tmpdir(), "motteku-design-memo-"));
 writeFileSync(join(DIR, "body.md"), "## 設計メモ\n\nhttps://github.com/o/r/issues/1#issuecomment-9\n");
 afterAll(() => rmSync(DIR, { recursive: true, force: true }));
 
-const read = (command: string, cwd = DIR) => readPrCreate(commandsOf(command) ?? [], cwd);
+const read = (command: string, cwd = DIR) => readPrCreate(commandsOf(command, cwd) ?? []);
+
+describe("PR を読む作業場所", () => {
+  it.each([
+    "(cd elsewhere && pwd)",
+    "output=$(cd elsewhere && pwd)",
+    "bash -c 'cd elsewhere && pwd'",
+    "cd elsewhere | cat",
+    "cd elsewhere &",
+  ])("別のシェル内の cd を親に持ち越さない（%s）", (command) => {
+    expect(read(command + "\ngh pr create --body x")?.dir).toBe(DIR);
+  });
+
+  it("展開で決まる場所を不明とし、その後の絶対パスから追跡を再開する", () => {
+    const prefix = 'cd "$TARGET" && cd nested && ';
+    expect(read(prefix + "gh pr create --body x")).toMatchObject({ dir: undefined, body: "x" });
+    expect(read(prefix + "gh pr create --body-file body.md")?.body).toBeUndefined();
+    expect(read(prefix + `cd "${DIR}" && gh pr create --body x`)?.dir).toBe(DIR);
+  });
+
+  it("同じシェル内の cd は後のコマンドに効く", () => {
+    expect(read("{ cd nested && pwd; }; gh pr create --body x")?.dir).toBe(join(DIR, "nested"));
+    expect(read("cd '$TARGET' && gh pr create --body x")?.dir).toBe(join(DIR, "$TARGET"));
+  });
+});
 
 describe("本文の渡し方を全部読む", () => {
   it.each([

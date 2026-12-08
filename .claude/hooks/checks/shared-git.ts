@@ -12,8 +12,8 @@
  */
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { dirAfter, workTreeOf } from "../lib/repo.ts";
-import { gitSubcommand } from "../lib/shell.ts";
+import { workTreeOf } from "../lib/repo.ts";
+import { gitSubcommand, resolveFrom } from "../lib/shell.ts";
 import type { Check } from "../lib/types.ts";
 
 const DEFAULT_BRANCH = "main";
@@ -52,16 +52,18 @@ const CONFIG_WRITE = new Set([
 const SWITCH_CREATE = new Set(["-c", "-C", "--create", "--force-create", "--orphan", "--detach", "-d"]);
 const CHECKOUT_CREATE = new Set(["-b", "-B", "--orphan", "--detach"]);
 
-export const sharedGitCheck: Check = ({ commands, cwd }) => {
-  let dir = cwd;
+export const sharedGitCheck: Check = ({ commands }) => {
   for (const command of commands ?? []) {
-    dir = dirAfter(dir, command);
     const git = gitSubcommand(command);
     if (!git) continue;
-    const where = git.dir === undefined ? dir : resolve(dir, git.dir);
+    const where = git.dir === undefined ? command.cwd : resolveFrom(command.cwd, git.dir);
     if (git.sub === "stash" && !["list", "show"].includes(git.args[0] ?? "")) return STASH_REASON;
     if (git.sub === "config" && writesConfig(git.args)) return CONFIG_REASON;
-    if ((git.sub === "switch" || git.sub === "checkout") && workTreeOf(where)?.isMainClone === true) {
+    if (
+      (git.sub === "switch" || git.sub === "checkout") &&
+      where !== undefined &&
+      workTreeOf(where)?.isMainClone === true
+    ) {
       if (switchesBranch(git.sub, git.args, where)) return SWITCH_REASON;
     }
   }

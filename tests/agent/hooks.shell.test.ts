@@ -2,7 +2,7 @@
  * PreToolUse のフックを、settings.json と同じ入口（run.sh → pre-tool-use.ts）で子プロセスとして流して確かめる。
  * 判定そのものの表（MUST_DENY / MUST_ALLOW）は hooks.test.ts。
  */
-import { rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -41,6 +41,24 @@ describe("入口（run.sh → pre-tool-use.ts）", () => {
       cwd: ROOT,
     });
     expect(hookOutput(stdout).hookSpecificOutput?.additionalContext).toContain(".claude/rules/workflows.md");
+  });
+
+  it("本体を起点に linked worktree の絶対パスと移動後の相対パスへ規約を載せる", () => {
+    const root = mkdtempSync(join(tmpdir(), "hook-rules-"));
+    const tree = join(root, ".claude", "worktrees", "sample");
+    try {
+      mkdirSync(join(root, ".git"));
+      mkdirSync(tree, { recursive: true });
+      writeFileSync(join(tree, ".git"), "gitdir: ignored");
+      mkdirSync(join(root, ".claude", "rules"));
+      writeFileSync(join(root, ".claude", "rules", "sample.md"), '---\npaths:\n  - "ui/**"\n---\n画面の規約');
+      for (const command of [`cat "${tree}/ui/page.tsx"`, `cd "${tree}/ui" && cat page.tsx`]) {
+        const { stdout } = runHook({ ...bash(command), cwd: root });
+        expect(stdout).toContain("画面の規約");
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("Bash で規約の paths に当たると、セッションで1回だけ載せる", () => {

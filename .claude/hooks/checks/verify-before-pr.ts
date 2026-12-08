@@ -63,9 +63,9 @@ function changedFiles(dir: string, base: string, head: string): string[] | undef
 }
 
 /** 見せる文。黙るなら undefined。 */
-export const verifyBeforePrCheck: Check = ({ commands, cwd }) => {
-  const pr = readPrCreate(commands ?? [], cwd);
-  if (pr === undefined) return undefined;
+export const verifyBeforePrCheck: Check = ({ commands }) => {
+  const pr = readPrCreate(commands ?? []);
+  if (pr?.dir === undefined) return undefined;
   if (pr.body !== undefined && hasPressed(pr.body)) return undefined;
   const root = workTreeOf(pr.dir)?.root;
   if (root === undefined) return undefined;

@@ -6,9 +6,7 @@
  * git を子プロセスで起こさないのは、Bash の呼び出しのたびに走るフックを軽く保つため。
  */
 import { existsSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { verbOf, type SimpleCommand } from "./shell.ts";
 
 export interface WorkTree {
   /** 作業ツリーの頂点。 */
@@ -27,17 +25,4 @@ export function workTreeOf(dir: string): WorkTree | undefined {
     if (parent === current) return undefined;
     current = parent;
   }
-}
-
-/**
- * `command` を流した後にいる場所。`cd <先>` なら移った先、それ以外は `dir` のまま。
- *
- * サブエージェントは `EnterWorktree` が使えず、入力の `cwd` が本体のクローンのまま `cd <worktree> && …` で流す
- * （skill `start` の3）。場所で決める判定は、`cwd` でなくここで辿った場所を見る。
- * 展開前の語（`cd "$WT"`）は辿れないので、パスはそのまま書かせる。サブシェルの区切りは見ない。
- */
-export function dirAfter(dir: string, command: SimpleCommand): string {
-  if (verbOf(command) !== "cd") return dir;
-  const target = command.argv[1];
-  return target === undefined || target === "~" ? homedir() : resolve(dir, target.replace(/^~(?=\/)/, homedir()));
 }

@@ -85,6 +85,7 @@ function git(dir: string, ...args: string[]): string | undefined {
 
 /** 比べる先（`origin/<base>`、無ければ `<base>`）との分岐点から head までの重い判断。読めなければ `undefined`。 */
 export function heavyChanges(pr: PrCreate): { changes: HeavyChanges; range: [string, string] } | undefined {
+  if (pr.dir === undefined) return undefined;
   const head = pr.head === undefined ? "HEAD" : resolveRef(pr.dir, pr.head);
   const baseRef = resolveRef(pr.dir, pr.base);
   if (head === undefined || baseRef === undefined) return undefined;
@@ -127,9 +128,9 @@ function reason(changes: HeavyChanges): string {
   );
 }
 
-export const designMemoCheck: Check = ({ commands, cwd }) => {
-  const pr = readPrCreate(commands ?? [], cwd);
-  if (pr === undefined) return undefined;
+export const designMemoCheck: Check = ({ commands }) => {
+  const pr = readPrCreate(commands ?? []);
+  if (pr?.dir === undefined) return undefined;
   const found = heavyChanges(pr);
   if (found === undefined || !isHeavy(found.changes)) return undefined;
   const body =

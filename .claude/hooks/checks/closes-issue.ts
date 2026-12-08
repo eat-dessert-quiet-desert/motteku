@@ -25,8 +25,8 @@ export function linksIssue(body: string): boolean {
   return LINKED.test(writtenText(body));
 }
 
-export const closesIssueCheck: Check = ({ commands, cwd }) => {
-  const pr = readPrCreate(commands ?? [], cwd);
+export const closesIssueCheck: Check = ({ commands }) => {
+  const pr = readPrCreate(commands ?? []);
   if (pr === undefined || pr.body === undefined || linksIssue(pr.body)) return undefined;
   return (
     "PR 本文に issue を閉じるキーワードが無い。無いとマージしても issue が閉じない。" +

@@ -7,7 +7,7 @@
  * 本体のクローンのパスは全 worktree のパスの接頭辞なので、本体からは絞れているとみなさない。
  * `claude` / `codex` を狙うものは絞れていても止める。
  */
-import { dirAfter, workTreeOf } from "../lib/repo.ts";
+import { workTreeOf } from "../lib/repo.ts";
 import { verbOf } from "../lib/shell.ts";
 import type { Check } from "../lib/types.ts";
 
@@ -21,13 +21,11 @@ const reason = (root: string) =>
   "Playwright のブラウザ・MCP サーバーなら `pnpm mcp:reap --browsers` / `pnpm mcp:reap`（自分の作業場所の分と孤児だけ落とす）。";
 
 export const localCleanupCheck: Check = ({ commands, cwd }) => {
-  let dir = cwd;
   for (const command of commands ?? []) {
-    dir = dirAfter(dir, command);
-    const tree = workTreeOf(dir);
-    const root = tree?.root ?? dir;
     const verb = verbOf(command);
     if (verb === undefined || !KILLERS.has(verb)) continue;
+    const tree = command.cwd === undefined ? undefined : workTreeOf(command.cwd);
+    const root = tree?.root ?? command.cwd ?? cwd;
     const patterns = command.argv.slice(1).filter((a) => !a.startsWith("-"));
     // worktree のパス（`.claude/worktrees/…`）自体に claude が入るので、パスを除いた残りで見る。
     const targetsAgent = patterns.some((p) => /claude|codex/i.test(p.split(root).join("")));
