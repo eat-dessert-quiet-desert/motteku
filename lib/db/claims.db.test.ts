@@ -25,6 +25,13 @@ async function seed(required: number, people: number) {
   return { sheet, item, ps };
 }
 
+async function seedWithParticipant(required: number) {
+  const { sheet, item, ps } = await seed(required, 1);
+  const [participant] = ps;
+  if (participant === undefined) throw new Error("参加者が足りない");
+  return { sheet, item, participant };
+}
+
 async function claimedTotal(itemId: string): Promise<number> {
   const [row] = await t.db
     .select({ total: sum(claims.quantity).mapWith(Number) })
@@ -55,21 +62,17 @@ describe("引き受け（setClaim）", () => {
   });
 
   it("自分の数を置き換えるときは、自分の前の数を残りに数えない", async () => {
-    const { item, ps } = await seed(3, 1);
-    const [a] = ps;
-    if (a === undefined) throw new Error("参加者が足りない");
-    expect(await claim(item, a.id, 2)).toBe(true);
-    expect(await claim(item, a.id, 3)).toBe(true);
-    expect(await claim(item, a.id, 4)).toBe(false);
+    const { item, participant } = await seedWithParticipant(3);
+    expect(await claim(item, participant.id, 2)).toBe(true);
+    expect(await claim(item, participant.id, 3)).toBe(true);
+    expect(await claim(item, participant.id, 4)).toBe(false);
     const rows = await t.db.select().from(claims).where(eq(claims.itemId, item.id));
     expect(rows.map((r) => r.quantity)).toEqual([3]);
   });
 
   it("別の表の参加者は引き受けられない", async () => {
     const { item } = await seed(3, 0);
-    const { ps } = await seed(3, 1);
-    const [other] = ps;
-    if (other === undefined) throw new Error("参加者が足りない");
+    const { participant: other } = await seedWithParticipant(3);
     expect(await claim(item, other.id, 1)).toBe(false);
     expect(await claimedTotal(item.id)).toBe(0);
   });
@@ -82,20 +85,16 @@ describe("引き受け（setClaim）", () => {
   });
 
   it("見た後に幹事が品目を直していたら、古い画面からは引き受けず、読み直した版なら通す", async () => {
-    const { item, ps } = await seed(3, 1);
-    const [a] = ps;
-    if (a === undefined) throw new Error("参加者が足りない");
+    const { item, participant } = await seedWithParticipant(3);
     expect(await setRequired(t.db, { itemId: item.id, revision: item.revision, required: 1 })).toBe(true);
-    expect(await claim(item, a.id, 1)).toBe(false);
+    expect(await claim(item, participant.id, 1)).toBe(false);
     expect(await claimedTotal(item.id)).toBe(0);
-    expect(await claim(await currentItem(item.id), a.id, 1)).toBe(true);
+    expect(await claim(await currentItem(item.id), participant.id, 1)).toBe(true);
   });
 
   it("引き受けても品目の版は進まない（幹事の画面を古くしない）", async () => {
-    const { item, ps } = await seed(3, 1);
-    const [a] = ps;
-    if (a === undefined) throw new Error("参加者が足りない");
-    expect(await claim(item, a.id, 1)).toBe(true);
+    const { item, participant } = await seedWithParticipant(3);
+    expect(await claim(item, participant.id, 1)).toBe(true);
     expect((await currentItem(item.id)).revision).toBe(item.revision);
   });
 
@@ -148,12 +147,10 @@ describe("まとめて決める（saveClaims）", () => {
   });
 
   it("古いタブから同じ品目を変更・取消しても、先に保存した数が残る", async () => {
-    const { item, ps } = await seed(5, 1);
-    const first = ps[0];
-    if (!first) throw new Error("参加者が足りない");
+    const { item, participant } = await seedWithParticipant(5);
     const save = (expectedMine: number, quantity: number) =>
       saveClaims(t.db, {
-        participantId: first.id,
+        participantId: participant.id,
         changes: [{ ...change(item, quantity), expectedMine }],
       });
     expect(await save(0, 1)).toEqual([true]);
@@ -171,10 +168,8 @@ describe("まとめて決める（saveClaims）", () => {
 
 describe("必要数の変更（setRequired）", () => {
   it("引き受けた合計を下回る数には変えない", async () => {
-    const { item, ps } = await seed(5, 1);
-    const [a] = ps;
-    if (a === undefined) throw new Error("参加者が足りない");
-    await claim(item, a.id, 3);
+    const { item, participant } = await seedWithParticipant(5);
+    await claim(item, participant.id, 3);
     expect(await setRequired(t.db, { itemId: item.id, revision: item.revision, required: 2 })).toBe(false);
     expect(await setRequired(t.db, { itemId: item.id, revision: item.revision, required: 3 })).toBe(true);
     const row = await currentItem(item.id);
@@ -195,17 +190,17 @@ describe("必要数の変更（setRequired）", () => {
 
 describe("DB 制約", () => {
   it("必要数・引き受けの数が 0 以下の行は CHECK で落ちる", async () => {
-    const { sheet, item, ps } = await seed(3, 1);
-    const [a] = ps;
-    if (a === undefined) throw new Error("参加者が足りない");
+    const { sheet, item, participant } = await seedWithParticipant(3);
     await expect(
       t.db.insert(items).values({ sheetId: sheet.id, name: "皿", required: 0, position: 1 }),
     ).rejects.toThrow();
-    await expect(t.db.insert(claims).values({ itemId: item.id, participantId: a.id, quantity: 0 })).rejects.toThrow();
+    await expect(
+      t.db.insert(claims).values({ itemId: item.id, participantId: participant.id, quantity: 0 }),
+    ).rejects.toThrow();
   });
 
   it("同じ表で同じ表示名を足すと、drizzle が包んだ例外を isUniqueViolation が拾う", async () => {
-    const { sheet } = await seed(3, 1);
+    const { sheet } = await seedWithParticipant(3);
     const err = await t.db
       .insert(participants)
       .values({ sheetId: sheet.id, displayName: "参加者0", keyHash: crypto.randomUUID() })
@@ -218,10 +213,8 @@ describe("DB 制約", () => {
   });
 
   it("表を消すと品目・参加者・引き受けも消える", async () => {
-    const { sheet, item, ps } = await seed(3, 1);
-    const [a] = ps;
-    if (a === undefined) throw new Error("参加者が足りない");
-    await claim(item, a.id, 1);
+    const { sheet, item, participant } = await seedWithParticipant(3);
+    await claim(item, participant.id, 1);
     await t.db.delete(sheets).where(eq(sheets.id, sheet.id));
     expect(await t.db.select().from(items).where(eq(items.sheetId, sheet.id))).toEqual([]);
     expect(await t.db.select().from(participants).where(eq(participants.sheetId, sheet.id))).toEqual([]);
