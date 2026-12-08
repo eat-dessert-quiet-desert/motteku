@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readSource, REPO_ROOT } from "../lib/testing/sources.ts";
 
 /** ゲートが回す工程。CI と手元で同じ。足すときは scripts/gate.sh とここを一緒に直す。 */
-const STEPS = ["typecheck", "lint", "build", "test", "test:shell", "lockfile", "format:check"];
+const STEPS = ["typecheck", "lint", "build", "test", "test:shell", "lockfile", "format:check", "dup"];
 
 const commandLines = (rel: string) =>
   readSource(rel)

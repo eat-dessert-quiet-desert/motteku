@@ -67,5 +67,9 @@ jobs:
       - name: テスト用のブラウザ
         run: pnpm exec playwright install --only-shell --with-deps chromium
 
+      # 重複検出（pnpm dup）は書き写しを origin/main と比べる。checkout は PR の木しか取らないので、比べる先を取る。
+      - name: 重複検出の比べる先（main）
+        run: git fetch --no-tags --depth=1 origin main
+
       - name: 品質ゲート
         run: pnpm gate

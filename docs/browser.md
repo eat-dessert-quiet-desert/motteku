@@ -10,10 +10,12 @@
 | 言語・時刻帯の1箇所                     | `scripts/lib/browser-locale.ts`（渡し忘れは lint）                     | 英語のブラウザで日付の欄の書式・幅を測る                           |
 | 閉じ忘れの見張り                        | Stop フック `.claude/hooks/stop/browser-left-open.ts`                  | 1つ残ると同じ作業場所の後続が `Browser is already in use` で詰まる |
 | 掃除口                                  | `pnpm mcp:reap [--browsers]`（`scripts/mcp-reap.ts`）                  | 詰まったとき `pkill` で全作業場所を巻き込む                        |
+| dev サーバーの立てっぱなしの見張り      | Stop フック `.claude/hooks/stop/dev-server-left-running.ts`            | URL を渡すために立てたまま終わる                                   |
+| dev サーバーを止める口                  | `pnpm dev:stop`（`scripts/dev-stop.ts`）                               | 止めるとき `pkill` で別の作業場所や人の画面を巻き込む              |
 | 本番を開かせない                        | PreToolUse `.claude/hooks/checks/prod-browser.ts`                      | ログイン無しで書き込める本番の表を変える                           |
 | 画像とスナップショット                  | `.gitignore`・settings の deny                                         | 画像のコミット（履歴から消せない）・文脈の食い潰し                 |
 
-照合（ブラウザの見分け・自分の子孫か）は `scripts/lib/mcp-browser.ts` の1箇所で、見張りと掃除口が同じ関数を読む。
+照合（ブラウザの見分け・自分の子孫か）は `scripts/lib/mcp-browser.ts` の1箇所で、見張りと掃除口が同じ関数を読む。dev サーバーの見分けは `scripts/lib/dev-server.ts` で、子孫の見分けは同じ関数を使う。
 
 ## 設定（`pnpm mcp:setup`）
 
@@ -36,6 +38,14 @@
 - Stop フックが見るのは自分の `claude` プロセスの子孫だけ。エディタ拡張では複数のセッションが拡張ホストを共有するので、`claude` そのものを境界にする。
 - `pnpm mcp:reap --browsers` は、この作業場所のプロファイルのブラウザのうち、他のセッションの・30 分より前から開いているものだけを落とす。落とすのはブラウザだけで、MCP サーバーは残す（持ち主の次の呼び出しで開き直る。サーバーを落とすと持ち主のツールが死ぬ）。
 - `pnpm mcp:reap` は、持ち主の `claude` がいない 24 時間より古い MCP サーバーだけを落とす。仕様は「古さ」だけで孤児とみなすが、エディタのタブとして1日以上生きているセッションもあるので、持ち主の有無も見る。
+
+## dev サーバー
+
+- `pnpm dev` は pnpm → `node_modules/.bin/node` の sh のシム → Node 本体 → workerd の順に立つ。シムと本体は同じ引数（`…/vite/bin/vite.js dev`）なので、親が dev サーバーでないものだけを1本と数える。起動の前後で姿は変わらない。
+- Stop フックは、自分の `claude` の子孫の dev サーバーが残っていれば止める。最後に Playwright を使ってから 10 分以内なら黙り、画面の確認をしていないセッションでは残っているだけで言う（URL は文字列で渡せば足りる）。
+- 残しても後続のポートは詰まらない（`vite dev` が空きを選ぶ。`docs/worktree.md`）。困るのは、workerd ごと動き続けること、`pnpm wt:rm` が worktree を消せないこと、後から立てた分が別のポートになり渡した URL が古いほうを指すこと。
+- `pnpm dev:stop` は止める前に持ち主を2つ確かめる。プロセスの cwd がこの作業場所の中か（本体から見た `.claude/worktrees/` の下は別の作業場所）と、自分の `claude` の子孫か。同じ作業場所でも別のセッションや人がターミナルで立てたもの（前のセッションの残りを含む）は残し、`--all` で含める。`claude` の外（人のターミナル）からは cwd だけで決める。`--dry-run` で対象だけ見られる。
+- TERM は dev サーバー自身へ送り、workerd は親に閉じさせる。5 秒で消えなければ PID で KILL する。
 
 ## 画面のサイズ
 

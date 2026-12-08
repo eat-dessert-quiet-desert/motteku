@@ -11,7 +11,6 @@
  *
  * テスト用の差し込み口: `CLAUDE_BROWSER_OWNER_PID`（自分の `claude` の代わり）・`MCP_REAP_ROOT`（作業場所の代わり）。
  */
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { cliArgs } from "./lib/args.ts";
 import {
@@ -19,12 +18,12 @@ import {
   isDescendant,
   isMcpBrowser,
   isMcpServer,
-  isRunning,
   ownerClaude,
   processTable,
   profileOf,
   workspaceHash,
 } from "./lib/mcp-browser.ts";
+import { terminate as stop } from "./lib/terminate.ts";
 
 const { values } = cliArgs({
   options: {
@@ -43,12 +42,7 @@ const say = (s: string) => console.log(`mcp:reap: ${s}`);
 
 /** TERM して、5秒待っても残っていれば KILL する。 */
 async function terminate(pids: readonly number[]): Promise<void> {
-  for (const pid of pids) if (isRunning(pid)) process.kill(pid, "SIGTERM");
-  for (let i = 0; i < 5 && pids.some(isRunning); i++) await sleep(1000);
-  for (const pid of pids.filter(isRunning)) {
-    say(`${pid} が TERM で閉じなかったので KILL する。`);
-    process.kill(pid, "SIGKILL");
-  }
+  for (const pid of await stop(pids)) say(`${pid} が TERM で閉じなかったので KILL した。`);
 }
 
 async function reapBrowsers(minutes: number): Promise<void> {
