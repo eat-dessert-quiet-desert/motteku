@@ -15,6 +15,7 @@
 | アイコン                         | lucide-react                                                             | アイコンごとに import でき束が小さい。ISC。heroicons は数が少なく、SVG の自作は1つずつ描くことになる。import してよいのは `components/icons.ts` だけ（lint）                                                                                                            | 保守が止まった・束が重くなった                 | #17        |
 | エージェントの画面確認のブラウザ | Playwright MCP（user スコープ。版は `scripts/lib/mcp-setup.ts`）         | 作業場所ごとに別のブラウザが立ち、並行セッションと噛み合う。`browser_find` で要素だけ取れる。chrome-devtools-mcp はツール定義が重く部分検索が無い。Claude in Chrome は普段のログイン状態を共有し、並行セッションで応答を取り違える                                      | 版を上げてプロファイル名・引数の形が変わった   | #15        |
 | TypeScript の型検査と構文解析    | ネイティブ版の `tsc` と公式の互換パッケージ `@typescript/typescript6`    | npm エイリアスで、ESLint と走査テストが使うコンパイラ API を維持できる                                                                                                                                                                                                  | ESLint と走査テストが新 API に対応した         | #9         |
+| 字面の重複（書き写し）の検出     | jscpd（5 系。Rust のエンジンをバイナリで入れる）                         | 基準線を道具が持ち、`origin/main` に無い書き写しだけを落とす（数字もファイルも持たず、PR の順番で落ちない）。全体で 0.1 秒。jscpd 4 系・PMD CPD は基準線が無く、jsinspect は保守が止まり、eslint-plugin-sonarjs は1ファイルの中だけ                                     | 保守が止まった・基準線の機能が変わった         | #33        |
 
 ## 標準機能へ寄せたもの（自作をやめた）
 
