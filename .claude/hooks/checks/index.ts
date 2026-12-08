@@ -11,6 +11,7 @@ import { prBodyLengthCheck } from "./pr-body-length.ts";
 import { prodBrowserCheck } from "./prod-browser.ts";
 import { secretFilesCheck } from "./secret-files.ts";
 import { sharedGitCheck } from "./shared-git.ts";
+import { verifyBeforePrCheck } from "./verify-before-pr.ts";
 import type { Check } from "../lib/types.ts";
 
 export const CHECKS: readonly Check[] = [
@@ -30,4 +31,5 @@ export const CHECKS: readonly Check[] = [
  */
 export const WARNINGS: Readonly<Record<string, Check>> = {
   "direct-tsc": directTscCheck,
+  "verify-before-pr": verifyBeforePrCheck,
 };
