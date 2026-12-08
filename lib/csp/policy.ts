@@ -31,7 +31,8 @@ export const DIRECTIVES = {
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:"],
   "font-src": ["'self'"],
-  "connect-src": ["'self'"],
+  // アクセス解析のビーコン（トップだけ。components/AnalyticsBeacon.tsx）の送り先。
+  "connect-src": ["'self'", "https://cloudflareinsights.com"],
   "worker-src": ["'self'"],
   "frame-src": ["'none'"],
   "object-src": ["'none'"],
@@ -62,4 +63,12 @@ export function contentSecurityPolicy({ nonce, dev }: { nonce: string; dev: bool
       return [name, ...values, ...extra].join(" ");
     });
   return [...parts, `report-uri ${CSP_REPORT_PATH}`].join("; ");
+}
+
+/**
+ * CSP の文字列から nonce を取り出す。無ければ null。vinext が付けない `<script>`（アクセス解析のビーコン）に
+ * 同じ nonce を付けるため。リクエストから読むのは lib/csp/request-nonce.ts。
+ */
+export function nonceOf(csp: string): string | null {
+  return /'nonce-([A-Za-z0-9+/=]+)'/.exec(csp)?.[1] ?? null;
 }

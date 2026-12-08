@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sourceFiles } from "../testing/sources.ts";
+import { appUrlOf, sourceFiles } from "../testing/sources.ts";
 import { EXTERNAL, MAX_REPORTS, OTHER, readCspViolations, routeShape } from "./report.ts";
 
 const ORIGIN = "https://motteku.example";
@@ -99,7 +99,7 @@ describe("経路の形", () => {
   /** app/ のページの URL（`[token]` は見本の値で埋める）。 */
   const pages = sourceFiles({ roots: ["app"] })
     .filter((rel) => rel.endsWith("/page.tsx"))
-    .map((rel) => (rel.replace(/^app/, "").replace(/\/page\.tsx$/, "") || "/").replace(/\[[^\]/]+\]/g, TOKEN));
+    .map((rel) => appUrlOf(rel, TOKEN));
 
   it("見本が空振りしていない", () => {
     expect(pages).toContain("/");

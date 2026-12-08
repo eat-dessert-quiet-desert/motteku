@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon.tsx";
 import { AppShell } from "../../components/AppShell.tsx";
 import { requestOrigin } from "../../lib/access/request-origin.ts";
+import { requestNonce } from "../../lib/csp/request-nonce.ts";
 import { SITE_VIEWPORT, siteMetadata } from "../../lib/copy/site.ts";
 import "../globals.css";
 
@@ -16,9 +17,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = SITE_VIEWPORT;
 
-export default function SiteLayout({ children }: LayoutProps<"/(site)">) {
+export default async function SiteLayout({ children }: LayoutProps<"/(site)">) {
+  const nonce = await requestNonce();
   return (
-    <AppShell envName={env.APP_ENV} after={<AnalyticsBeacon token={env.WEB_ANALYTICS_TOKEN} />}>
+    <AppShell envName={env.APP_ENV} after={<AnalyticsBeacon token={env.WEB_ANALYTICS_TOKEN} nonce={nonce} />}>
       {children}
     </AppShell>
   );

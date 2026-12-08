@@ -9,7 +9,7 @@ import { matchHeaders } from "vinext/config/config-matchers";
 import { describe, expect, it, vi } from "vitest";
 import { matchesMiddleware } from "../node_modules/vinext/dist/server/middleware-matcher.js";
 import nextConfig from "../next.config.ts";
-import { sourceFiles } from "../lib/testing/sources.ts";
+import { appUrlOf, sourceFiles } from "../lib/testing/sources.ts";
 
 vi.mock("next/server", () => import("vinext/shims/server"));
 const { config: proxyConfig } = await import("../proxy.ts");
@@ -21,14 +21,7 @@ const SAMPLE_TOKEN = "AAAAAAAAAAAAAAAAAAAAAA";
 function appPaths(): string[] {
   return sourceFiles({ roots: ["app"] })
     .filter((rel) => /\/(page\.tsx|route\.ts)$/.test(rel))
-    .map((rel) => {
-      // ルートグループ（`(site)` など）は URL に出ない。
-      const dir = rel
-        .replace(/^app/, "")
-        .replace(/\/(page\.tsx|route\.ts)$/, "")
-        .replace(/\/\([^)/]+\)/g, "");
-      return (dir === "" ? "/" : dir).replace(/\[[^\]/]+\]/g, SAMPLE_TOKEN);
-    });
+    .map((rel) => appUrlOf(rel, SAMPLE_TOKEN));
 }
 
 /** ページとルートに加え、app/ に無いもの（まだ作っていない参加者のページ・存在しないパス・メタデータのルート）。 */

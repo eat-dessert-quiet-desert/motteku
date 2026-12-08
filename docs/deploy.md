@@ -90,6 +90,7 @@ Cloudflare Web Analytics（Cookie を使わない）で、トップの訪問の�
 - ビーコンは送るときのアドレスバーのパス（`location.pathname`）を読む。同じ文書のまま表のページへ移ると、共有リンクの値が Cloudflare の集計に残る。
 - トップ（`app/(site)/`）と表のページ（`app/(sheets)/`）でルートレイアウトを分け、ビーコンはトップのルートにだけ置く。ルートレイアウトが変わる遷移は文書の読み込み直しになるので、トップで表を作って幹事のページへ移っても、ビーコンが表のページの URL を見ない。置き場は `tests/share-preview.test.ts` が止める。
 - 代わりに、表のページの訪問と Core Web Vitals は集まらない。
+- 画面の CSP（nonce ＋ `'strict-dynamic'`）の下で動くよう、ビーコンの `<script>` にはリクエストの nonce を付け（`lib/csp/request-nonce.ts`）、送り先 `https://cloudflareinsights.com` を `connect-src` に載せてある（`lib/csp/policy.ts`）。
 
 ### 基準
 

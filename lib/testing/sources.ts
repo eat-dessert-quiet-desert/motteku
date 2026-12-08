@@ -155,3 +155,15 @@ export function stripComments(src: string, fileName = "source.tsx"): string {
   stripped.set(key, out);
   return out;
 }
+
+/**
+ * app/ のページ・ルートのファイル（`app/(site)/o/[token]/page.tsx` など）を URL にする。
+ * ルートグループ（`(site)`）は URL に出ないので外し、動的な区画（`[token]`）は `sample` で埋める。
+ */
+export function appUrlOf(rel: string, sample: string): string {
+  const dir = rel
+    .replace(/^app/, "")
+    .replace(/\/(page\.tsx|route\.ts)$/, "")
+    .replace(/\/\([^)/]+\)/g, "");
+  return (dir === "" ? "/" : dir).replace(/\[[^\]/]+\]/g, sample);
+}
