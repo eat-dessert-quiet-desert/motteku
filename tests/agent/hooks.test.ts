@@ -91,6 +91,13 @@ const MUST_DENY: readonly Case[] = [
   { input: "killall workerd" },
   { input: `pkill -f ${TREE}/node_modules/.bin/vite`, where: "main" },
   { input: `pkill -f ${TREE}/claude` },
+  // サブエージェントの道（cwd は本体のまま、`cd` で worktree へ入って流す）でも、場所に依らない判定は止める
+  { input: `cd ${TREE} && git stash`, where: "main" },
+  { input: `cd ${TREE} && cat .env`, where: "main" },
+  { input: `cd ${TREE} && gh pr create --title x --body "## 何を直したか"`, where: "main" },
+  { input: `cd ${TREE} && git status; cd ${MAIN} && git switch feat/1-x`, where: "main" },
+  { input: `cd ${TREE} && pkill -f vite`, where: "main" },
+  { input: `cd ${TREE} && pkill -f ${MAIN}/node_modules/.bin/vite`, where: "main" },
   // 本番の画面（Playwright。道具の名前でなく引数で見る）
   { tool: "mcp__playwright__browser_navigate", input: { url: "https://motteku.example.workers.dev/l/abc" } },
   { tool: "mcp__playwright__browser_navigate", input: { url: "motteku.example.workers.dev" } },
@@ -166,6 +173,14 @@ const MUST_ALLOW: readonly Case[] = [
   { tool: "Write", input: { file_path: `${TREE}/app/page.tsx` } },
   // 自分の worktree に絞った pkill
   { input: `pkill -f ${TREE}/node_modules/.bin/vite` },
+  // サブエージェントの道（cwd は本体のまま、`cd` か `git -C` で worktree へ入って流す）
+  { input: `cd ${TREE} && git switch -c feat/2-y`, where: "main" },
+  { input: `cd ${TREE}; git checkout -b feat/2-y`, where: "main" },
+  { input: `git -C ${TREE} switch feat/1-x`, where: "main" },
+  { input: `cd ${TREE} && git merge origin/main && git push -u origin HEAD`, where: "main" },
+  { input: `cd ${TREE} && gh pr create --title x --body "Closes #12"`, where: "main" },
+  { input: `cd ${TREE} && pkill -f ${TREE}/node_modules/.bin/vite`, where: "main" },
+  { tool: "Write", input: { file_path: `${TREE}/app/page.tsx` }, where: "main" },
   // 解析できない入力は素通り
   { input: 'echo "unterminated' },
   { tool: "mcp__playwright__browser_navigate", input: { url: "http://localhost:5173/" } },

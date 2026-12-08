@@ -3,11 +3,11 @@
  *
  * なぜ要るか: 「使い終わったら dev サーバーを止める」を素直に読むと `pkill -f vite` や `pkill workerd` になる。
  * 名前一致は作業場所を区別しないので、別の worktree や人が画面を確かめている dev サーバーまで落とす。
- * 絞れている＝worktree の中にいて、パターンにその worktree の絶対パスが入っている。
+ * 絞れている＝worktree の中にいて（前にある `cd` を辿る）、パターンにその worktree の絶対パスが入っている。
  * 本体のクローンのパスは全 worktree のパスの接頭辞なので、本体からは絞れているとみなさない。
  * `claude` / `codex` を狙うものは絞れていても止める。
  */
-import { workTreeOf } from "../lib/repo.ts";
+import { dirAfter, workTreeOf } from "../lib/repo.ts";
 import { verbOf } from "../lib/shell.ts";
 import type { Check } from "../lib/types.ts";
 
@@ -21,9 +21,11 @@ const reason = (root: string) =>
   "Playwright のブラウザ・MCP サーバーなら `pnpm mcp:reap --browsers` / `pnpm mcp:reap`（自分の作業場所の分と孤児だけ落とす）。";
 
 export const localCleanupCheck: Check = ({ commands, cwd }) => {
-  const tree = workTreeOf(cwd);
-  const root = tree?.root ?? cwd;
+  let dir = cwd;
   for (const command of commands ?? []) {
+    dir = dirAfter(dir, command);
+    const tree = workTreeOf(dir);
+    const root = tree?.root ?? dir;
     const verb = verbOf(command);
     if (verb === undefined || !KILLERS.has(verb)) continue;
     const patterns = command.argv.slice(1).filter((a) => !a.startsWith("-"));
