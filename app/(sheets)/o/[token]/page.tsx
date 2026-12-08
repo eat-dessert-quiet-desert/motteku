@@ -1,12 +1,9 @@
-import type { Metadata } from "next";
-import { Heading } from "../../../components/Heading.tsx";
-import { Note } from "../../../components/Note.tsx";
-import { ItemProgress } from "../../../components/sheets/ItemProgress.tsx";
-import { LinkBox } from "../../../components/sheets/LinkBox.tsx";
-import { organizerPath, participantPath } from "../../../lib/href.ts";
-import { loadOrganizerPage } from "../../../lib/sheets/organizer-page.ts";
-
-export const metadata: Metadata = { title: "motteku" };
+import { Heading } from "../../../../components/Heading.tsx";
+import { Note } from "../../../../components/Note.tsx";
+import { ItemProgress } from "../../../../components/sheets/ItemProgress.tsx";
+import { LinkBox } from "../../../../components/sheets/LinkBox.tsx";
+import { organizerPath, participantPath } from "../../../../lib/href.ts";
+import { loadOrganizerPage } from "../../../../lib/sheets/organizer-page.ts";
 
 /** 幹事のページ。参加用リンクを配り、品目ごとの埋まり具合を見る。 */
 export default async function OrganizerPage({ params }: PageProps<"/o/[token]">) {

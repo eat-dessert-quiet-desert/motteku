@@ -6,7 +6,7 @@
  * ここ以外で `/` で始まる文字列を `href` / `redirect()` に渡すと lint が落とす（lib/eslint/restricted-syntax.ts の RAW_HREF）。
  */
 
-/** 幹事のページ（app/o/[token]）。値は人に渡さない鍵。 */
+/** 幹事のページ（app/(sheets)/o/[token]）。値は人に渡さない鍵。 */
 export function organizerPath(token: string): string {
   return `/o/${encodeURIComponent(token)}`;
 }
@@ -19,4 +19,15 @@ export function participantPath(token: string): string {
 /** 配るときの絶対 URL。`origin` はいま開いているページのもの（ブラウザの `location.origin`）。 */
 export function absoluteUrl(origin: string, path: string): string {
   return new URL(path, origin).toString();
+}
+
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/**
+ * Host と `x-forwarded-proto` から起点（`https://<host>`）を作る。プロトコルが無い・知らない値なら、
+ * 手元（ループバック）は http、ほかは https。リクエストから読むのは lib/access/request-origin.ts。
+ */
+export function originOf(host: string, forwardedProto: string | null): string {
+  const proto = forwardedProto === "http" || forwardedProto === "https" ? forwardedProto : null;
+  return `${proto ?? (LOOPBACK.test(host) ? "http" : "https")}://${host}`;
 }

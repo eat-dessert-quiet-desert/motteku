@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getScriptNonceFromHeader } from "../../node_modules/vinext/dist/server/csp.js";
-import { CSP_HEADER, CSP_REPORT_PATH, ENFORCED, contentSecurityPolicy, newNonce } from "./policy.ts";
+import { CSP_HEADER, CSP_REPORT_PATH, ENFORCED, contentSecurityPolicy, newNonce, nonceOf } from "./policy.ts";
 
 function directives(csp: string): Map<string, string[]> {
   return new Map(
@@ -21,6 +21,16 @@ describe("画面の CSP", () => {
 
   it("vinext が方針の文字列から nonce を読める", () => {
     expect(getScriptNonceFromHeader(contentSecurityPolicy({ nonce, dev: false }))).toBe(nonce);
+  });
+
+  it("方針の文字列から nonce を取り出せる（vinext が付けない <script> に付ける）", () => {
+    expect(nonceOf(contentSecurityPolicy({ nonce, dev: false }))).toBe(nonce);
+    expect(nonceOf(contentSecurityPolicy({ nonce, dev: true }))).toBe(nonce);
+    expect(nonceOf("default-src 'self'")).toBeNull();
+  });
+
+  it("アクセス解析のビーコンの送り先だけを外へ許す", () => {
+    expect(prod.get("connect-src")).toEqual(["'self'", "https://cloudflareinsights.com"]);
   });
 
   it("開発サーバーだけ 'unsafe-eval' を足す", () => {

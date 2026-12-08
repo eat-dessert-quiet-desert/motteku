@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "no-store, must-revalidate" }],
       },
       {
-        // 表のページ（幹事用・参加用）と API を検索に載せない。トップを載せる作りは #20。
+        // 表のページ（幹事用・参加用）と API を検索に載せない。載せるのはトップだけ（app/robots.ts・app/sitemap.ts）。
         source: "/:path+",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },

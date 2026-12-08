@@ -3,7 +3,12 @@
  * 無いまま本番の設定を作れてしまうと、手元の id か空の id でデプロイが進む。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import config, { environmentOf, LOCAL_D1_ID, PRODUCTION_D1_ID_VAR } from "../cloudflare.config.ts";
+import config, {
+  environmentOf,
+  LOCAL_D1_ID,
+  PRODUCTION_D1_ID_VAR,
+  WEB_ANALYTICS_TOKEN_VAR,
+} from "../cloudflare.config.ts";
 
 const SAMPLE_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -44,6 +49,15 @@ describe("環境の選び方", () => {
     expect(() => evaluate("production")).toThrow(/PRODUCTION_D1_ID が無い/);
     vi.stubEnv(PRODUCTION_D1_ID_VAR, "not-a-uuid");
     expect(() => evaluate("production")).toThrow(/UUID の形でない/);
+  });
+
+  it("アクセス解析の token は本番だけ .env から渡し、無ければ空（ビーコンを出さない）", () => {
+    vi.stubEnv(PRODUCTION_D1_ID_VAR, SAMPLE_ID);
+    vi.stubEnv(WEB_ANALYTICS_TOKEN_VAR, " sample-token\n");
+    expect(evaluate("production").WEB_ANALYTICS_TOKEN.value).toBe("sample-token");
+    expect(evaluate(undefined).WEB_ANALYTICS_TOKEN.value).toBe("");
+    vi.stubEnv(WEB_ANALYTICS_TOKEN_VAR, "");
+    expect(evaluate("production").WEB_ANALYTICS_TOKEN.value).toBe("");
   });
 
   it("vinext の既定の例外ログを止めている（onRequestError を唯一の口にする）", () => {

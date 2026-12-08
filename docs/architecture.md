@@ -30,28 +30,30 @@
 
 方針を変えるときの直し漏れを防ぐため。まだ共通の形が見えないうちは2箇所までにとどめ、3箇所目が出たら必ず括り出す。寄せ先の名前は `CLAUDE.md` にも書いてある。
 
-| 判断                                                     | 寄せ先                                                                                     | 状態                     |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------ |
-| 幹事と参加者のどちらとして通すか（リンクの値で決める）   | `lib/access/`（`sheet-entry.ts`・`sheet-lookup.ts`）                                       | ある                     |
-| ページと書き込みの入口、止まる理由、書き込みの結果の型   | `lib/access/`（結果の型は `action-state.ts`）                                              | ある                     |
-| 区分値の許可値                                           | `lib/db/values.ts`（判定は型ガード `isAllowed`）                                           | ある                     |
-| リンクの値（推測できない値）の生成とハッシュ             | `lib/access/link-token.ts`                                                                 | ある                     |
-| DB への接続                                              | `lib/db/`（`docs/db.md`）                                                                  | ある                     |
-| 画面が古いことの検知（楽観ロックの版を進める）           | `lib/db/revision.ts` の `saveIfUnchanged`（外での UPDATE は `tests/db-writes.test.ts`）    | ある                     |
-| 暦日の切り方（タイムゾーン）                             | `lib/time.ts`                                                                              | ある                     |
-| 画面をまたぐ文言                                         | `lib/copy/`                                                                                | ある                     |
-| 画面の部品（フォーム・送信・見出し・アイコン）           | `components/` の直下（`.claude/rules/ui.md`）                                              | ある。確認は使う段で作る |
-| 画面の URL                                               | `lib/href.ts`                                                                              | ある                     |
-| 応答のヘッダ（セキュリティ・キャッシュ・検索に載せるか） | `next.config.ts` の `headers()`（どのパスに何が付くかは `tests/security-headers.test.ts`） | ある                     |
-| 画面の CSP（nonce・Report-Only か止める側か）            | `lib/csp/policy.ts`（付けるのは `proxy.ts`。報告の受け口は `lib/csp/`）                    | ある                     |
-| 環境の定義（Workers と D1 の束縛・環境の一覧と選び方）   | `cloudflare.config.ts`（`ENVIRONMENTS`。使い方は `docs/deploy.md`）                        | ある                     |
-| 例外の記録                                               | `instrumentation.ts` の `onRequestError` → `lib/request-error.ts`                          | ある                     |
-| JSON の読み取り（`any` に落とさない）                    | `lib/json.ts`                                                                              | ある                     |
-| フォームの値の読み取り（上限・NUL の除去）               | `lib/forms.ts`                                                                             | ある                     |
-| スクリプトの引数                                         | `scripts/lib/args.ts`                                                                      | ある                     |
-| 外部のサービスを呼ぶ口                                   | 呼ぶものが無い                                                                             | 呼ぶ段で issue を立てる  |
-| 走査テストのファイルの集め方・import の読み方            | `lib/testing/sources.ts`・`lib/testing/ts-project.ts`                                      | ある                     |
-| 子プロセスの env と打ち切り                              | `lib/testing/child-env.ts`                                                                 | ある                     |
+| 判断                                                     | 寄せ先                                                                                                  | 状態                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 幹事と参加者のどちらとして通すか（リンクの値で決める）   | `lib/access/`（`sheet-entry.ts`・`sheet-lookup.ts`）                                                    | ある                     |
+| ページと書き込みの入口、止まる理由、書き込みの結果の型   | `lib/access/`（結果の型は `action-state.ts`）                                                           | ある                     |
+| 区分値の許可値                                           | `lib/db/values.ts`（判定は型ガード `isAllowed`）                                                        | ある                     |
+| リンクの値（推測できない値）の生成とハッシュ             | `lib/access/link-token.ts`                                                                              | ある                     |
+| DB への接続                                              | `lib/db/`（`docs/db.md`）                                                                               | ある                     |
+| 画面が古いことの検知（楽観ロックの版を進める）           | `lib/db/revision.ts` の `saveIfUnchanged`（外での UPDATE は `tests/db-writes.test.ts`）                 | ある                     |
+| 暦日の切り方（タイムゾーン）                             | `lib/time.ts`                                                                                           | ある                     |
+| 画面をまたぐ文言                                         | `lib/copy/`                                                                                             | ある                     |
+| 画面の部品（フォーム・送信・見出し・アイコン）           | `components/` の直下（`.claude/rules/ui.md`）                                                           | ある。確認は使う段で作る |
+| 画面の URL                                               | `lib/href.ts`                                                                                           | ある                     |
+| 応答のヘッダ（セキュリティ・キャッシュ・検索に載せるか） | `next.config.ts` の `headers()`（どのパスに何が付くかは `tests/security-headers.test.ts`）              | ある                     |
+| 画面の CSP（nonce・Report-Only か止める側か）            | `lib/csp/policy.ts`（付けるのは `proxy.ts`。報告の受け口は `lib/csp/`）                                 | ある                     |
+| 検索と共有のプレビュー（title・description・OGP）        | `lib/copy/site.ts`（全ページ共通。表のページはメタデータを書かない。`tests/share-preview.test.ts`）     | ある                     |
+| アクセス解析のビーコンを置く範囲                         | `app/(site)/layout.tsx` だけ（ルートレイアウトを `(site)`・`(sheets)` に分ける理由は `docs/deploy.md`） | ある                     |
+| 環境の定義（Workers と D1 の束縛・環境の一覧と選び方）   | `cloudflare.config.ts`（`ENVIRONMENTS`。使い方は `docs/deploy.md`）                                     | ある                     |
+| 例外の記録                                               | `instrumentation.ts` の `onRequestError` → `lib/request-error.ts`                                       | ある                     |
+| JSON の読み取り（`any` に落とさない）                    | `lib/json.ts`                                                                                           | ある                     |
+| フォームの値の読み取り（上限・NUL の除去）               | `lib/forms.ts`                                                                                          | ある                     |
+| スクリプトの引数                                         | `scripts/lib/args.ts`                                                                                   | ある                     |
+| 外部のサービスを呼ぶ口                                   | 呼ぶものが無い                                                                                          | 呼ぶ段で issue を立てる  |
+| 走査テストのファイルの集め方・import の読み方            | `lib/testing/sources.ts`・`lib/testing/ts-project.ts`                                                   | ある                     |
+| 子プロセスの env と打ち切り                              | `lib/testing/child-env.ts`                                                                              | ある                     |
 
 ## 入れないと決めた機能
 
