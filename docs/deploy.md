@@ -29,13 +29,11 @@ Cloudflare のアカウント・D1 の作成・デプロイは運営者（人）
 
 ### Workers の CPU 時間
 
-無料プランは1リクエストの CPU 時間が 10ms まで。超えたリクエストはエラー（1102）で落ちる。D1 の待ち時間は CPU 時間に入らない。
+Workers Free の HTTP リクエストは CPU 10 ms が上限。実行環境には一時的な超過を許容する余地があり、10 ms を超えても成功することがある。CPU 上限で処理が打ち切られた場合、Workers Analytics の実行結果は `exceededCpu`、利用者に返るエラーは 1102 になる。D1 の応答を待つ時間は CPU 時間に含まれない。[Cloudflare の CPU 制限](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)
 
-1. 本番の画面で、表を作る・幹事用リンクで開いて品目を足す・参加用リンクで開いて引き受ける、をそれぞれ数回ずつ行う。
-2. ダッシュボードの Workers → `motteku` → Metrics で、CPU 時間の中央値と p99 を見る。
-3. 判断する。
-   - p99 が 10ms を十分下回る: 無料プランのまま。
-   - p99 が 10ms に近い・超える: 有料プラン（Workers Paid）に上げるか、重い処理（描画・ハッシュ）を見直すかを issue で決める。上げたら `cloudflare.config.ts` の `limits.cpuMs` で上限を決められる。
+1. 開始時刻を控え、幹事が品目と必要数を入れて検証用の表を作る。別のブラウザで参加者が引き受け、幹事画面を再読み込みして数を確かめる。数回繰り返し、終了時刻を控える。
+2. Workers → `motteku` → Metrics で検証時間帯に絞り、反映を待って呼び出し件数、CPU 時間の p50・p99、`exceededCpu` の件数を記録する。Workers Analytics の `cpuTimeUs` から算出するときは 1,000 で割って ms に換算する。
+3. 無料枠での運用を判断する。p99 が 10 ms を十分下回り、上限による打ち切りもなければ継続する。p99 が上限に近い場合、超えた場合、または打ち切りが出た場合は、処理の軽量化と Workers Paid のどちらを選ぶか、件数と実行結果を添えて issue に記録する。Workers Paid では `cloudflare.config.ts` の `limits.cpuMs` で上限を設定できる。
 
 ### 例外の記録
 
