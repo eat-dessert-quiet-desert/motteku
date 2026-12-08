@@ -18,11 +18,11 @@ Cloudflare のアカウント・D1 の作成・デプロイは運営者（人）
 
 1. `.env.example` を写して `.env` を作り、`CLOUDFLARE_ACCOUNT_ID` を書く。このリポジトリで使う Cloudflare のログインを済ませておく。
 2. 本番の D1 を作る: `pnpm exec cf d1 create --name motteku`。出てきた id を `.env` の `PRODUCTION_D1_ID` に書く。
-3. マイグレーションを当てる: `pnpm exec cf d1 migrations apply <本番の D1 の id>`（`--local` を付けない）。
+3. マイグレーションを当てる: `pnpm exec cf d1 migrations list <本番の D1 の id>` で未適用のものを見て、`lib/db/migration-ledger.ts` の `BREAKING_MIGRATIONS` に載っているものがあれば、その出し方に従う（`contract` は宣言を消した版がもう本番に出ていることを確かめる。`maintenance` は人の少ない時間に当て、続けてすぐ 4 へ進む）。そのうえで `pnpm exec cf d1 migrations apply <本番の D1 の id>`（`--local` を付けない）。
 4. デプロイする: `pnpm run deploy`。アカウント ID が無い・D1 の id が無いと、出る前に止まる。
 5. 下の「本番で確かめること」を流し、結果を issue に書く。
 
-2回目からは 3 → 4。マイグレーションはデプロイの前に当てる（旧いコードと新しいスキーマが同時に動く間の扱いは #67）。
+2回目からは 3 → 4。マイグレーションはデプロイの前に当てる（旧いコードと新しいスキーマが同時に動く間の扱いは `docs/db.md`「段に割る」）。本番へ seed は流さない。
 
 ## 本番で確かめること
 

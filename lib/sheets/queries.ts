@@ -13,6 +13,8 @@ export interface OrganizerView {
     readonly name: string;
     readonly required: number;
     readonly claimed: number;
+    /** 読み込んだ時点の版。品目を直す書き込みに持ち帰る（lib/db/revision.ts）。 */
+    readonly revision: number;
   }[];
 }
 
@@ -28,6 +30,7 @@ export async function organizerView(db: Db, sheetId: string): Promise<OrganizerV
       name: items.name,
       required: items.required,
       claimed: sql<number>`coalesce(sum(${claims.quantity}), 0)`.mapWith(Number),
+      revision: items.revision,
     })
     .from(items)
     .leftJoin(claims, eq(claims.itemId, items.id))

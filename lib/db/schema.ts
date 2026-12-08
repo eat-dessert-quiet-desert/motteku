@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { parentId, primaryId, timestamps } from "./columns.ts";
+import { parentId, primaryId, revision, timestamps } from "./columns.ts";
 
 /** 持ち寄り表。リンクの値は lib/access/link-token.ts で作る。 */
 export const sheets = sqliteTable("sheets", {
@@ -18,7 +18,7 @@ export const sheets = sqliteTable("sheets", {
   ...timestamps(),
 });
 
-/** 品目と必要数。 */
+/** 品目と必要数。幹事が直し、参加者がそれを見て引き受けるので、版を持つ（UPDATE は lib/db/revision.ts の saveIfUnchanged だけ）。 */
 export const items = sqliteTable(
   "items",
   {
@@ -28,6 +28,7 @@ export const items = sqliteTable(
     required: integer("required").notNull(),
     /** 表の中の並び順。 */
     position: integer("position").notNull(),
+    ...revision(),
     ...timestamps(),
   },
   (t) => [check("items_required_positive", sql`${t.required} > 0`), index("items_sheet_id").on(t.sheetId, t.position)],

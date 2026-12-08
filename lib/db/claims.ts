@@ -3,10 +3,13 @@
  *
  * 「残りを読んで足りるか判定 → 書く」と2文に分けると、同時に引き受けた2人が同じ残りを読んで両方通り、必要数を超える。
  * D1（SQLite）は1文ずつ直列に流すので、判定を同じ文の `WHERE` に入れれば割り込まれない。行ロックもトランザクションも要らない。
- * 書けなかった（0行）ときは false を返し、呼び出し側が「先に埋まった」として画面を出し直す。
+ * 書けなかった（0行）ときは false を返し、呼び出し側が「先に埋まった」「画面が古い」として画面を出し直す。
+ *
+ * 品目は版（`items.revision`）を持つ。どちらの書き込みも画面に読み込んだ時点の品目の版を受け、版が違えば書かない（lib/db/revision.ts）。
  */
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "./client.ts";
+import { saveIfUnchanged } from "./revision.ts";
 import { claims, items, participants } from "./schema.ts";
 
 function assertPositiveInt(name: string, n: number): void {
@@ -15,14 +18,18 @@ function assertPositiveInt(name: string, n: number): void {
 
 /**
  * 参加者が品目を `quantity` 個引き受ける（既に引き受けていれば数を置き換える）。
- * 他の参加者の引き受けと合わせて必要数を超えるとき、または品目と参加者が別の表のときは書かずに false。
+ * 他の参加者の引き受けと合わせて必要数を超えるとき、品目と参加者が別の表のとき、
+ * 参加者が見た後に幹事が品目を直した（`itemRevision` が違う）ときは書かずに false。
+ *
+ * 引き受けの行は版を持たない。直せるのはその参加者だけで（参加者の値はそのブラウザだけが持つ）、他人の入力を上書きしないため。
  */
 export async function setClaim(
   db: Db,
-  input: { itemId: string; participantId: string; quantity: number },
+  input: { itemId: string; itemRevision: number; participantId: string; quantity: number },
 ): Promise<boolean> {
-  const { itemId, participantId, quantity } = input;
+  const { itemId, itemRevision, participantId, quantity } = input;
   assertPositiveInt("quantity", quantity);
+  assertPositiveInt("itemRevision", itemRevision);
   const now = Date.now();
   const othersTotal = db
     .select({ total: sql`coalesce(sum(${claims.quantity}), 0)` })
@@ -45,6 +52,7 @@ export async function setClaim(
         .where(
           and(
             eq(items.id, itemId),
+            eq(items.revision, itemRevision),
             eq(participants.id, participantId),
             sql`${items.required} >= ${quantity} + (${othersTotal})`,
           ),
@@ -58,18 +66,21 @@ export async function setClaim(
   return result.meta.changes > 0;
 }
 
-/** 幹事が必要数を変える。既に引き受けられた数の合計を下回るときは書かずに false。 */
-export async function setRequired(db: Db, input: { itemId: string; required: number }): Promise<boolean> {
-  const { itemId, required } = input;
+/** 幹事が必要数を変える。既に引き受けられた数の合計を下回るとき、幹事が見た後に品目が直された（`revision` が違う）ときは書かずに false。 */
+export async function setRequired(
+  db: Db,
+  input: { itemId: string; revision: number; required: number },
+): Promise<boolean> {
+  const { itemId, revision, required } = input;
   assertPositiveInt("required", required);
   const claimedTotal = db
     .select({ total: sql`coalesce(sum(${claims.quantity}), 0)` })
     .from(claims)
     .where(eq(claims.itemId, items.id));
-  const result = await db
-    .update(items)
-    .set({ required })
-    .where(and(eq(items.id, itemId), sql`${required} >= (${claimedTotal})`))
-    .run();
-  return result.meta.changes > 0;
+  return saveIfUnchanged(db, {
+    table: items,
+    where: and(eq(items.id, itemId), sql`${required} >= (${claimedTotal})`),
+    revision,
+    set: { required },
+  });
 }

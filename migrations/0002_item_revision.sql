@@ -1,0 +1,1 @@
+ALTER TABLE `items` ADD `revision` integer DEFAULT 1 NOT NULL;
