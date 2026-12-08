@@ -3,7 +3,7 @@
  * 偽の dev サーバーは `pnpm dev` で実際に付く姿（`node <作業場所>/node_modules/vite/bin/vite.js dev`・cwd は作業場所）で作る。
  * 照合の表は dev-server.test.ts。
  */
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { CHILD_TIMEOUT_MS, childEnv } from "../../lib/testing/child-env.ts";
 import { isRunning } from "../../scripts/lib/mcp-browser.ts";
 import { ROOT } from "./helpers.ts";
+import { expectStopHookSilent, killStarted, MINE, stopHook, stranger, track } from "./stop-helpers.ts";
 
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-dev-")));
 const WORKSPACE = join(BASE, "workspace");
@@ -18,11 +19,10 @@ const ELSEWHERE = join(BASE, "elsewhere");
 const TRANSCRIPT = join(BASE, "transcript.jsonl");
 writeFileSync(TRANSCRIPT, "");
 
-const started: ChildProcess[] = [];
 /** 孫として立てたもの（PID で止める）。 */
 const killLater: number[] = [];
 afterAll(() => {
-  for (const p of started) p.kill("SIGKILL");
+  killStarted();
   for (const pid of killLater) if (isRunning(pid)) process.kill(pid, "SIGKILL");
   rmSync(BASE, { recursive: true, force: true });
 });
@@ -38,7 +38,7 @@ function devServerScript(dir: string): string {
 /** 偽の dev サーバー（自分＝テストのプロセスの子）。`dir` を作業場所として立てる。 */
 async function fakeDevServer(dir: string): Promise<number> {
   const p = spawn(process.execPath, [devServerScript(dir), "dev"], { cwd: dir, stdio: "ignore", env: childEnv() });
-  started.push(p);
+  track(p);
   await new Promise((resolve) => p.once("spawn", resolve));
   if (p.pid === undefined) throw new Error("偽の dev サーバーが立たなかった");
   return p.pid;
@@ -64,29 +64,10 @@ async function otherSessionDevServer(dir: string): Promise<number> {
     ],
     { stdio: ["ignore", "pipe", "ignore"], env: childEnv() },
   );
-  started.push(session);
+  track(session);
   const pid = await new Promise<number>((resolve) => session.stdout.once("data", (d: Buffer) => resolve(Number(d))));
   killLater.push(pid);
   return pid;
-}
-
-/** 自分の子孫でない、持ち主の代わりのプロセス。 */
-function stranger(): number {
-  const p = spawn("sleep", ["30"], { stdio: "ignore", env: childEnv() });
-  started.push(p);
-  if (p.pid === undefined) throw new Error("プロセスが立たなかった");
-  return p.pid;
-}
-
-function stopHook(input: unknown, env: Record<string, string>): string {
-  const r = spawnSync(join(ROOT, ".claude", "hooks", "run.sh"), ["stop.ts"], {
-    input: JSON.stringify(input),
-    encoding: "utf8",
-    env: childEnv({ CLAUDE_PROJECT_DIR: ROOT, ...env }),
-    timeout: CHILD_TIMEOUT_MS,
-  });
-  expect(r.status).toBe(0);
-  return r.stdout;
 }
 
 function devStop(args: string[], owner: number): string {
@@ -100,34 +81,20 @@ function devStop(args: string[], owner: number): string {
 }
 
 describe("立てっぱなしの Stop フック", () => {
-  const input = { transcript_path: TRANSCRIPT, stop_hook_active: false };
-  const mine = { CLAUDE_BROWSER_OWNER_PID: String(process.pid) };
-
   it("自分の子孫の dev サーバーが動いていれば、画面の確認をしていなくても1回止める", async () => {
     await fakeDevServer(WORKSPACE);
-    const out = JSON.parse(stopHook(input, mine)) as { decision: string; reason: string };
+    const out = JSON.parse(stopHook({ transcript_path: TRANSCRIPT, stop_hook_active: false }, MINE)) as {
+      decision: string;
+      reason: string;
+    };
     expect(out.decision).toBe("block");
     expect(out.reason).toContain("pnpm dev:stop");
     expect(out.reason).toContain(`立てた場所: ${WORKSPACE}。`);
   });
 
-  it("止めた後の続き・Codex・transcript が読めない・他人の dev サーバーだけ、では黙る", async () => {
+  it("止めた後の続き・Codex・transcript が読めない・他人の dev サーバーだけ・直近に Playwright を使った、では黙る", async () => {
     await fakeDevServer(WORKSPACE);
-    expect(stopHook({ ...input, stop_hook_active: true }, mine)).toBe("");
-    expect(stopHook(input, { ...mine, HOOK_CLIENT: "codex" })).toBe("");
-    expect(stopHook({ ...input, transcript_path: join(BASE, "none.jsonl") }, mine)).toBe("");
-    expect(stopHook(input, { CLAUDE_BROWSER_OWNER_PID: String(stranger()) })).toBe("");
-  });
-
-  it("直近に Playwright を使っていれば黙る", async () => {
-    await fakeDevServer(WORKSPACE);
-    const recent = join(BASE, "recent.jsonl");
-    const use = { type: "tool_use", name: "mcp__playwright__browser_navigate", input: {} };
-    writeFileSync(
-      recent,
-      `${JSON.stringify({ type: "assistant", timestamp: new Date().toISOString(), message: { content: [use] } })}\n`,
-    );
-    expect(stopHook({ ...input, transcript_path: recent }, mine)).toBe("");
+    expectStopHookSilent(TRANSCRIPT, BASE);
   });
 });
 
