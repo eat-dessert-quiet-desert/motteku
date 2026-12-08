@@ -8,7 +8,7 @@
 #
 # ## レーン（並列）
 #
-#   A: typecheck → lint → build   … lint は型情報つきで tsc と同じ対象を読む。build は Vite（型を見ない）
+#   A: typecheck → lint → build → sheet-flow   … lint は型情報つきで tsc と同じ対象を読む。build は Vite（型を見ない）
 #   B: test → test:shell           … node の層と、フック・このスクリプトをシェルごと起こす層
 #   C: lockfile → format:check → dup … 誰とも競合しない。dup は書き写しを origin/main と比べる（.jscpd.json）
 #
@@ -83,7 +83,11 @@ lanes=""
   rc=0
   step typecheck pnpm run typecheck || rc=1
   step lint pnpm run lint "${CACHE[@]}" || rc=1
-  step build pnpm run build || rc=1
+  if step build pnpm run build; then
+    step sheet-flow node scripts/check-sheet-flow.ts || rc=1
+  else
+    rc=1
+  fi
   exit $rc
 ) </dev/null &
 lanes="$lanes $!"

@@ -3,7 +3,7 @@
  * 幹事用リンクの値はハッシュだけを持ち、値そのものは作った幹事に1回だけ返す（lib/db/schema.ts）。
  */
 import { hashLinkToken, newLinkToken, organizerTokenFromIntent } from "../access/link-token.ts";
-import { sheetIdByOrganizerTokenHash } from "../access/queries.ts";
+import { organizerSheetByHash } from "../access/queries.ts";
 import { isUniqueViolation } from "../db/errors.ts";
 import type { Db } from "../db/client.ts";
 import { items, sheets } from "../db/schema.ts";
@@ -38,9 +38,9 @@ export async function insertSheet(
     await db.batch([sheet, ...writes]);
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
-    const existing = await sheetIdByOrganizerTokenHash(db, organizerTokenHash);
+    const existing = await organizerSheetByHash(db, organizerTokenHash);
     if (existing === null) throw error;
-    if (existing !== sheetId) throw new DifferentSheetInput();
+    if (existing.id !== sheetId) throw new DifferentSheetInput();
   }
   return { organizerToken };
 }

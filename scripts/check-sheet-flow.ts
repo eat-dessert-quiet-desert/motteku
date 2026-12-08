@@ -1,0 +1,140 @@
+/** ビルドした Worker に独立したブラウザで参加する。D1 はこの実行専用。 */
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { chromium, type BrowserContext, type Page } from "playwright";
+import { preview } from "vite";
+import { LOCAL_D1_ID } from "../cloudflare.config.ts";
+import { startTestDb } from "../lib/testing/d1.ts";
+import { cliArgs } from "./lib/args.ts";
+import { LOCALE_CONTEXT, LOCALE_LAUNCH } from "./lib/browser-locale.ts";
+
+async function checkTitle(page: Page, title: string) {
+  const response = await page.request.get(page.url());
+  const meta = await page.evaluate(
+    (html) => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      return [
+        doc.title,
+        doc.querySelector('meta[property="og:title"]')?.getAttribute("content"),
+        doc.querySelector('meta[name="twitter:title"]')?.getAttribute("content"),
+      ];
+    },
+    await response.text(),
+  );
+  assert.deepEqual(meta, [title + " | motteku", "motteku", "motteku"]);
+}
+
+async function checkMissing(page: Page, origin: string) {
+  const missing = "missing-sheet-for-test";
+  for (const prefix of ["/o/", "/s/", "/"]) {
+    const response = await page.goto(origin + prefix + missing);
+    assert.equal(response?.status(), 404);
+    assert.ok(response && !(await response.text()).includes(missing), "404 の HTML に入力したパスが残った");
+    assert.equal(await page.locator("html").getAttribute("lang"), "ja");
+    assert.equal(await page.title(), await page.getByRole("heading", { level: 1 }).innerText());
+    assert.equal(await page.getByRole("link", { name: "持ち寄り表を作る" }).getAttribute("href"), "/");
+  }
+}
+
+async function checkFlow(origin: string, organizer: BrowserContext, participant: BrowserContext) {
+  const o = await organizer.newPage();
+  await checkMissing(o, origin);
+  await o.getByRole("link", { name: "持ち寄り表を作る" }).click();
+  await checkTitle(o, "持ち寄り表を作る");
+  await o.getByLabel("表題（必須）").fill("検証用の表");
+  await o.getByRole("textbox", { name: "品目1", exact: true }).fill("紙皿");
+  await o.getByRole("button", { name: "作る", exact: true }).click();
+  await o.getByRole("button", { name: "参加用リンクをコピー" }).click();
+  await o.getByText("参加用リンクをコピー済み", { exact: true }).waitFor();
+  const link = await o.evaluate(() => navigator.clipboard.readText());
+  assert.equal(new URL(link).origin, origin);
+  await checkTitle(o, "幹事用の表");
+  const p = await participant.newPage();
+  await p.goto(link);
+  await checkTitle(p, "引き受ける品目");
+  await p.getByLabel("表示名（必須）").fill("参加の見本");
+  await p.getByRole("button", { name: /引き受ける数を増やす/ }).click();
+  await p.getByRole("button", { name: "引き受ける", exact: true }).click();
+  await p.getByRole("button", { name: "直す", exact: true }).waitFor();
+  await p.reload();
+  assert.equal(await p.getByRole("spinbutton").inputValue(), "1");
+  const visitor = await organizer.newPage();
+  await visitor.goto(link);
+  await visitor.getByRole("heading", { name: "すべて引き受け済み" }).waitFor();
+  assert.equal(await visitor.getByRole("form").count(), 0);
+  await p.getByRole("button", { name: /引き受ける数を減らす/ }).click();
+  await Promise.all([
+    p.waitForResponse((res) => res.request().method() === "POST"),
+    p.getByRole("button", { name: "直す", exact: true }).click(),
+  ]);
+  await o.reload();
+  assert.equal(await o.getByRole("progressbar", { name: "紙皿" }).getAttribute("aria-valuenow"), "0");
+  await visitor.reload();
+  await visitor.getByLabel("表示名（必須）").waitFor();
+  const edit = o.getByRole("button", { name: "品目を編集" });
+  await edit.click();
+  await o.getByLabel("品目1", { exact: true }).fill("氷");
+  await o.getByRole("button", { name: "品目を足す" }).click();
+  await o.getByLabel("品目2", { exact: true }).fill("飲み物");
+  await o.getByRole("button", { name: "変更を保存" }).click();
+  await o.getByRole("progressbar", { name: "氷" }).waitFor();
+  await edit.click();
+  await o.getByRole("button", { name: "品目2を取り除く" }).click();
+  await o.getByRole("button", { name: "品目2の削除を確定" }).click();
+  await o.getByRole("button", { name: "変更を保存" }).click();
+  await edit.waitFor();
+  await visitor.reload();
+  assert.equal(await visitor.getByRole("progressbar").count(), 1);
+  await visitor.getByRole("progressbar", { name: "氷" }).waitFor();
+  return { organizer: o.url(), participant: link };
+}
+
+async function run(state: string, vitals: boolean) {
+  const db = await startTestDb({ id: LOCAL_D1_ID, path: join(state, "v3") });
+  await db.dispose();
+  const server = await preview({
+    mode: "local-build",
+    configFile: false,
+    envDir: false,
+    logLevel: "error",
+    plugins: [cloudflare({ persistState: { path: state }, inspectorPort: false })],
+    preview: { host: "localhost", port: 0 },
+  });
+  try {
+    const url = server.resolvedUrls?.local[0];
+    assert.ok(url, "手元のビルドを起動できない");
+    const browser = await chromium.launch(LOCALE_LAUNCH);
+    try {
+      const viewport = { width: 390, height: 844 };
+      const organizer = await browser.newContext({
+        ...LOCALE_CONTEXT,
+        viewport,
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      const participant = await browser.newContext({ ...LOCALE_CONTEXT, viewport });
+      const links = await checkFlow(new URL(url).origin, organizer, participant);
+      if (vitals) {
+        const { measureSheets } = await import("./sheet-vitals.ts");
+        await measureSheets(browser, links.organizer, links.participant);
+      }
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await server.close();
+  }
+}
+
+const { values } = cliArgs({ options: { vitals: { type: "boolean", default: false } } });
+const state = await mkdtemp(join(tmpdir(), "motteku-sheet-flow-"));
+try {
+  await run(state, values.vitals);
+} catch (error) {
+  console.error(error instanceof Error ? error.message.replace(/\/[os]\/[^\s"'?#)]+/g, "/[表]") : "通しテストに失敗");
+  process.exitCode = 1;
+} finally {
+  await rm(state, { recursive: true, force: true });
+}

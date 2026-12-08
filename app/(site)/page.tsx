@@ -1,3 +1,5 @@
+import { CREATE_LABEL } from "../../lib/copy/site.ts";
+import { SheetLayout } from "../../components/sheets/SheetLayout.tsx";
 import { connection } from "next/server";
 import { newLinkToken } from "../../lib/access/link-token.ts";
 import { CreateIntent } from "../../components/sheets/CreateIntent.tsx";
@@ -15,9 +17,9 @@ import { SHEET_FIELDS } from "../../lib/sheets/input.ts";
 export default async function Home() {
   await connection();
   return (
-    <>
+    <SheetLayout>
       <Heading level={1} icon="sheet">
-        持ち寄り表を作る
+        {CREATE_LABEL}
       </Heading>
       <Form action={createSheet} aria-label="表を作る" className="flex flex-col gap-6">
         <CreateIntent initial={newLinkToken()} />
@@ -35,6 +37,6 @@ export default async function Home() {
           <SubmitButton icon="submit">作る</SubmitButton>
         </ActionRow>
       </Form>
-    </>
+    </SheetLayout>
   );
 }

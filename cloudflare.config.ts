@@ -54,7 +54,7 @@ export default defineConfig((ctx) => {
   return {
     worker: defineWorker({
       name: "motteku",
-      entrypoint: "vinext/server/fetch-handler",
+      entrypoint: "./worker/index.ts",
       compatibilityDate: "2026-12-03",
       compatibilityFlags: ["nodejs_compat"],
       assets: {

@@ -4,9 +4,9 @@
  */
 import type { Db } from "../db/client.ts";
 import { hashLinkToken, LINK_TOKEN_PATTERN } from "./link-token.ts";
-import { sheetIdByOrganizerTokenHash } from "./queries.ts";
+import { organizerSheetByHash } from "./queries.ts";
 
-export async function findSheetIdByOrganizerToken(db: Db, token: string): Promise<string | null> {
+export async function findSheetByOrganizerToken(db: Db, token: string) {
   if (!LINK_TOKEN_PATTERN.test(token)) return null;
-  return sheetIdByOrganizerTokenHash(db, await hashLinkToken(token));
+  return organizerSheetByHash(db, await hashLinkToken(token));
 }

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "../testing/d1.ts";
 import { saveClaims, setClaim, setRequired } from "./claims.ts";
 import { isUniqueViolation } from "./errors.ts";
+import { saveIfUnchanged } from "./revision.ts";
 import { claims, items, participants, sheets } from "./schema.ts";
 
 let t: TestDb;
@@ -176,6 +177,13 @@ describe("まとめて決める（saveClaims）", () => {
 });
 
 describe("必要数の変更（setRequired）", () => {
+  it("追加条件を省いても指定した主キーの1行だけを更新する", async () => {
+    const a = await seed(3, 0);
+    const b = await seed(4, 0);
+    expect(await saveIfUnchanged(t.db, { table: items, id: a.item.id, revision: 1, set: { required: 5 } })).toBe(true);
+    expect((await currentItem(b.item.id)).required).toBe(4);
+  });
+
   it("引き受けた合計を下回る数には変えない", async () => {
     const { item, ps } = await seed(5, 1);
     const [a] = ps;

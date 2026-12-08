@@ -4,7 +4,7 @@ import { AnalyticsBeacon } from "../../components/AnalyticsBeacon.tsx";
 import { AppShell } from "../../components/AppShell.tsx";
 import { requestOrigin } from "../../lib/access/request-origin.ts";
 import { requestNonce } from "../../lib/csp/request-nonce.ts";
-import { SITE_VIEWPORT, siteMetadata } from "../../lib/copy/site.ts";
+import { SITE_VIEWPORT, screenMetadata, siteMetadata } from "../../lib/copy/site.ts";
 import "../globals.css";
 
 /**
@@ -12,7 +12,7 @@ import "../globals.css";
  * 下に表のページ（パスに共有リンクの値が入るもの）を置かない（tests/share-preview.test.ts）。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  return siteMetadata(await requestOrigin());
+  return { ...siteMetadata(await requestOrigin()), ...screenMetadata("create") };
 }
 
 export const viewport: Viewport = SITE_VIEWPORT;

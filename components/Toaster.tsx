@@ -1,5 +1,5 @@
 /**
- * トーストの器（仕様 ui-parts の UI13）。ルートのレイアウトに1つだけ置く。
+ * トーストの器（仕様 ui-parts の UI13）。成功はページ下部、失敗は送信元のフォーム内に置く。
  *
  * - 失敗は `role="alert"` で、閉じるまで残す（読む速さに制限を設けない）
  * - 成功は `noticeDurationMs`（文字数に比例・上限つき）で消す。ポインタが載っている間・中にフォーカスがある間は時計を止める
@@ -12,13 +12,14 @@ import { Icon } from "./Icon.tsx";
 import { noticeDurationMs } from "./toast-duration.ts";
 import { dismissToast, serverToastSnapshot, subscribeToasts, type Toast, toastSnapshot } from "./toast-store.ts";
 
-export function Toaster() {
-  const toasts = useSyncExternalStore(subscribeToasts, toastSnapshot, serverToastSnapshot);
+export function Toaster({ owner = null }: { owner?: symbol | null } = {}) {
+  const toast = useSyncExternalStore(subscribeToasts, toastSnapshot, serverToastSnapshot);
+  if (!toast || toast.owner !== owner) return null;
+  const notice = <ToastItem key={toast.id} toast={toast} />;
+  if (owner !== null) return notice;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-70 flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      {toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} />
-      ))}
+      {notice}
     </div>
   );
 }

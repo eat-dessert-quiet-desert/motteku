@@ -28,11 +28,21 @@ export function migrationStatements(): string[] {
   );
 }
 
-export async function startTestDb(): Promise<TestDb> {
-  const mf = new Miniflare(
-    convertV4MiniflareOptions({ modules: true, script: "export default {}", d1Databases: ["DB"] }),
-  );
-  const d1 = (await mf.getD1Database("DB")) as unknown as D1Database;
-  await d1.batch(migrationStatements().map((s) => d1.prepare(s)));
-  return { db: connect(d1), d1, dispose: () => mf.dispose() };
+export async function startTestDb(persist?: { id: string; path: string }): Promise<TestDb> {
+  const mf = new Miniflare({
+    ...convertV4MiniflareOptions({
+      modules: true,
+      script: "export default {}",
+      d1Databases: persist ? { DB: persist.id } : ["DB"],
+    }),
+    resourcePersistencePath: persist?.path,
+  });
+  try {
+    const d1 = (await mf.getD1Database("DB")) as unknown as D1Database;
+    await d1.batch(migrationStatements().map((s) => d1.prepare(s)));
+    return { db: connect(d1), d1, dispose: () => mf.dispose() };
+  } catch (error) {
+    await mf.dispose();
+    throw error;
+  }
 }

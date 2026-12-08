@@ -13,12 +13,13 @@ import type { SQLiteColumn, SQLiteTable, SQLiteUpdateSetSource } from "drizzle-o
 import type { Db } from "./client.ts";
 
 /** 版（`revision` 列）を持つ表。 */
-export type RevisionedTable = SQLiteTable & { readonly revision: SQLiteColumn };
+export type RevisionedTable = SQLiteTable & { readonly id: SQLiteColumn; readonly revision: SQLiteColumn };
 
 export interface SaveIfUnchangedInput<T extends RevisionedTable> {
   readonly table: T;
   /** 対象を1行に絞る条件（主キーなど）と、書いてよい条件。版の条件は書かない（この関数が足す）。 */
-  readonly where: SQL | undefined;
+  readonly id: string;
+  readonly additionalWhere?: SQL;
   /** 画面に読み込んだ時点の版。 */
   readonly revision: number;
   /** 書き換える内容。版は書かない（この関数が進める）。 */
@@ -30,13 +31,16 @@ export async function saveIfUnchanged<T extends RevisionedTable>(
   db: Db,
   input: SaveIfUnchangedInput<T>,
 ): Promise<boolean> {
-  const { table, where, revision, set } = input;
-  if (!Number.isSafeInteger(revision) || revision < 1) return false;
-  const result = await db
-    .update(table)
-    // 版を進めるのはここだけ。呼び出し側の `set` に書かせると、どこかで抜ける。
-    .set({ ...set, revision: sql`${table.revision} + 1` })
-    .where(and(where, eq(table.revision, revision)))
-    .run();
+  if (!Number.isSafeInteger(input.revision) || input.revision < 1) return false;
+  const result = await unchangedUpdate(db, input).run();
   return result.meta.changes > 0;
+}
+
+/** まとめて保存するときも、1件の保存と同じ条件と版の進め方を使う。 */
+export function unchangedUpdate<T extends RevisionedTable>(db: Db, input: SaveIfUnchangedInput<T>) {
+  const { table, id, additionalWhere, revision, set } = input;
+  return db
+    .update(table)
+    .set({ ...set, revision: sql`${table.revision} + 1` })
+    .where(and(eq(table.id, id), eq(table.revision, revision), additionalWhere));
 }

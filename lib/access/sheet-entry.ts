@@ -5,18 +5,19 @@
 import { notFound } from "next/navigation";
 import { db } from "../db/index.ts";
 import { readParticipantKey } from "./participant-key.ts";
-import { findParticipantByKey, findSheetIdByParticipantToken, type ParticipantRow } from "./participant-lookup.ts";
-import { findSheetIdByOrganizerToken } from "./sheet-lookup.ts";
+import { findParticipantByKey, findSheetByParticipantToken, type ParticipantRow } from "./participant-lookup.ts";
+import { findSheetByOrganizerToken } from "./sheet-lookup.ts";
 
 /** 幹事のページの入口。表の id を返し、無ければ 404。 */
-export async function openAsOrganizer(token: string): Promise<string> {
-  const id = await findSheetIdByOrganizerToken(db(), token);
-  if (id === null) notFound();
-  return id;
+export async function openAsOrganizer(token: string) {
+  const sheet = await findSheetByOrganizerToken(db(), token);
+  if (sheet === null) notFound();
+  return sheet;
 }
 
 export interface ParticipantEntry {
   readonly sheetId: string;
+  readonly title: string;
   readonly key: string | null;
   /** このブラウザが持つ値で引けた参加者。まだ参加していなければ null。 */
   readonly participant: ParticipantRow | null;
@@ -25,8 +26,9 @@ export interface ParticipantEntry {
 /** 参加者のページと引き受けの書き込みの入口。表が無ければ 404。誰として開いたかは、このブラウザが持つ値で決める。 */
 export async function openAsParticipant(token: string): Promise<ParticipantEntry> {
   const d = db();
-  const sheetId = await findSheetIdByParticipantToken(d, token);
-  if (sheetId === null) notFound();
+  const sheet = await findSheetByParticipantToken(d, token);
+  if (sheet === null) notFound();
+  const { id: sheetId, title } = sheet;
   const key = await readParticipantKey();
-  return { sheetId, key, participant: key === null ? null : await findParticipantByKey(d, sheetId, key) };
+  return { sheetId, title, key, participant: key === null ? null : await findParticipantByKey(d, sheetId, key) };
 }

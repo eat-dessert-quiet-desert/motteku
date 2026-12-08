@@ -14,7 +14,7 @@ export function AppShell({ envName, after, children }: { envName: string; after?
     <html lang="ja">
       <body>
         {envName !== "production" && <EnvBadge name={envName} />}
-        <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-8 px-4 pb-24 pt-8">{children}</main>
+        <main className="min-h-dvh px-4 pb-24 pt-8">{children}</main>
         <Toaster />
         {after}
       </body>

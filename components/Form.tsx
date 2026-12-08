@@ -17,10 +17,12 @@ import {
   useActionState,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import type { ActionState } from "../lib/access/action-state.ts";
 import { callAction } from "./action-call.ts";
 import { type KeptField, restoreFields, snapshotFields } from "./keep-input.ts";
+import { Toaster } from "./Toaster.tsx";
 import { showToast } from "./toast-store.ts";
 
 export const FormResult = createContext<ActionState | null>(null);
@@ -40,12 +42,13 @@ export function Form({
   ref?: Ref<HTMLFormElement>;
   "aria-label"?: string;
 }) {
+  const [owner] = useState(() => Symbol());
   const kept = useRef<KeptField[]>([]);
   const submitted = useRef(new Map<KeptField["el"], KeptField["defaults"]>());
 
   const [state, formAction] = useActionState<ActionState | null, FormData>(async (_prev, formData) => {
     const result = await callAction(() => action(formData));
-    showToast(result);
+    showToast(result, owner);
     if (result.ok) onSuccess?.(result);
     return result;
   }, null);
@@ -78,6 +81,7 @@ export function Form({
       aria-label={ariaLabel}
     >
       <FormResult value={state}>{children}</FormResult>
+      <Toaster owner={owner} />
     </form>
   );
 }

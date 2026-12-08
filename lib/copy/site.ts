@@ -8,6 +8,14 @@ import type { Metadata, Viewport } from "next";
 
 export const SITE_NAME = "motteku";
 
+export const CREATE_LABEL = "持ち寄り表を作る";
+
+const SCREEN_TITLES = { create: CREATE_LABEL, organize: "幹事用の表", participate: "引き受ける品目" } as const;
+
+export function screenMetadata(screen: keyof typeof SCREEN_TITLES): Pick<Metadata, "title"> {
+  return { title: SCREEN_TITLES[screen] + " | " + SITE_NAME };
+}
+
 export const SITE_DESCRIPTION =
   "持ち寄りの集まりで、誰が何をいくつ持っていくかを分け合う表。登録なしで作れて、リンクを配るだけで集まる";
 
