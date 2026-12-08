@@ -97,17 +97,48 @@ describe("保存まで押したかの判定", () => {
   });
 });
 
+const HINT = ".claude/hooks/stop/browser-unsaved.ts の SAVE_WORDS に足す";
+const isSaveLabel = (label: string) => SAVE_WORDS.some((w) => label.includes(w));
+
+/**
+ * `<SubmitButton>` の中の文言。地の文はそのまま1つ、`{…}` の式は中の文字列リテラルを1つずつ
+ * （`{joined ? "直す" : "引き受ける"}` は2つ）。文字列を持たない式は式ごと返す。
+ */
+function submitLabels(source: string): string[] {
+  return [...source.matchAll(/<SubmitButton\b[^>]*>([^<]*)<\/SubmitButton>/g)].flatMap((m) => {
+    const inner = m[1] ?? "";
+    const plain = inner.replace(/\{[^}]*\}/g, "").trim();
+    const fromExpressions = [...inner.matchAll(/\{([^}]*)\}/g)].flatMap((e) => {
+      const literals = [...(e[1] ?? "").matchAll(/"([^"]*)"|'([^']*)'|`([^`]*)`/g)].map(
+        (l) => l[1] ?? l[2] ?? l[3] ?? "",
+      );
+      return literals.length > 0 ? literals : [e[0]];
+    });
+    return [...(plain === "" ? [] : [plain]), ...fromExpressions];
+  });
+}
+
 describe("語と画面・コマンドの対応", () => {
-  it("SubmitButton の文言は、保存に当たる語のどれかに当たる（画面を足したら SAVE_WORDS に足す）", () => {
+  it("SubmitButton の文言は、出し分けの1つずつが保存に当たる語に当たる（画面を足したら SAVE_WORDS に足す）", () => {
     const labels = sourceTexts({ roots: ["app", "components"] }).flatMap(({ rel, text }) =>
-      [...stripComments(text, rel).matchAll(/<SubmitButton\b[^>]*>([^<]*)<\/SubmitButton>/g)].map((m) => ({
-        rel,
-        label: (m[1] ?? "").trim(),
-      })),
+      submitLabels(stripComments(text, rel)).map((label) => ({ rel, label })),
     );
     expect(labels.length).toBeGreaterThan(0);
-    const missing = labels.filter(({ label }) => !SAVE_WORDS.some((w) => label.includes(w)));
-    expect(missing, ".claude/hooks/stop/browser-unsaved.ts の SAVE_WORDS に足す").toEqual([]);
+    expect(
+      labels.filter(({ label }) => !isSaveLabel(label)),
+      HINT,
+    ).toEqual([]);
+  });
+
+  it("文言の取り出しは、式の中の文字列を1つずつ見る（片方が当たるだけでは通さない）", () => {
+    const both = '<SubmitButton icon="submit">{joined ? "直す" : "引き受ける"}</SubmitButton>';
+    expect(submitLabels(both)).toEqual(["直す", "引き受ける"]);
+    expect(submitLabels(both).every(isSaveLabel)).toBe(true);
+    const half = "<SubmitButton icon=\"submit\">{done ? '閉じる' : `引き受ける`}</SubmitButton>";
+    expect(submitLabels(half).filter((l) => !isSaveLabel(l))).toEqual(["閉じる"]);
+    expect(submitLabels('<SubmitButton icon="submit" variant="quiet">\n  作る\n</SubmitButton>')).toEqual(["作る"]);
+    // 文字列を持たない式は読めないので、式ごと返して落とす（語を確かめられないまま通さない）。
+    expect(submitLabels('<SubmitButton icon="submit">{label}</SubmitButton>').every(isSaveLabel)).toBe(false);
   });
 
   it("保存の語と、閉じる語は重ならない", () => {

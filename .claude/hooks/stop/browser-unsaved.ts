@@ -22,7 +22,7 @@ import { transcriptTail } from "./browser-left-open.ts";
  * tests/agent/browser-unsaved.test.ts が落ちるので、画面を足したらここへ足す。
  * 「配る」「写す」（リンクを渡すだけ）は書き込まないので入れない。
  */
-export const SAVE_WORDS = ["作る", "送る", "引き受け", "追加", "変更", "削除", "保存", "確定"] as const;
+export const SAVE_WORDS = ["作る", "送る", "引き受け", "直す", "追加", "変更", "削除", "保存", "確定"] as const;
 
 /** 直後にこれを押していたら、前の押下は「開いて閉じただけ」。 */
 export const CANCEL_WORDS = ["キャンセル", "やめる"] as const;
