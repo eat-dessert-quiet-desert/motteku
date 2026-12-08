@@ -21,7 +21,7 @@ writeFileSync(join(MAIN, ".git", "worktrees", "1-x", "commondir"), "../..\n");
 afterAll(() => rmSync(BASE, { recursive: true, force: true }));
 
 function run(checks: readonly (typeof CHECKS)[number][], command: string): string[] {
-  const commands = commandsOf(command);
+  const commands = commandsOf(command, TREE);
   if (commands === undefined) return [];
   return checks
     .map((check) => check({ tool: "Bash", toolInput: { command }, cwd: TREE, commands }))

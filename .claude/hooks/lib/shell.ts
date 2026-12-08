@@ -13,10 +13,14 @@
  *
  * シェルへ流し込む本文（`bash <<EOF` の本文・`bash -c '…'`・`eval '…'`）は実行されるので、解析し直して中身も拾う。
  */
+import { homedir } from "node:os";
+import { isAbsolute, resolve } from "node:path";
 import { forEachChild, parse } from "unbash";
 import type { Command, SyntaxNode, Word } from "unbash";
 
 export interface SimpleCommand {
+  /** このコマンドを始める場所。移動先に展開が要るときは不明。 */
+  readonly cwd: string | undefined;
   /** 包みを剥がした後の argv（引用符を外した値）。 */
   readonly argv: readonly string[];
   /** argv の各要素が、引用符で始まる語だったか（`gh … --body "…"` の本文を見分ける）。 */
@@ -34,34 +38,82 @@ const WRAPPERS = new Set(["sudo", "env", "exec", "command", "nohup", "time", "ni
 const MAX_DEPTH = 4;
 
 /** コマンド文字列を単純コマンドの並びにする。解析できなければ `undefined`。 */
-export function commandsOf(source: string): SimpleCommand[] | undefined {
+export function commandsOf(source: string, cwd: string): SimpleCommand[] | undefined {
   const out: SimpleCommand[] = [];
-  return collect(source, 0, out) ? out : undefined;
+  return collect(source, 0, { cwd }, out) ? out : undefined;
 }
 
-function collect(source: string, depth: number, out: SimpleCommand[]): boolean {
+interface Scope {
+  cwd: string | undefined;
+}
+
+function collect(source: string, depth: number, scope: Scope, out: SimpleCommand[]): boolean {
   if (depth > MAX_DEPTH) return true;
   const script = parse(source);
   if (script.errors && script.errors.length > 0) return false;
   let ok = true;
-  const walk = (node: SyntaxNode): void => {
+  const walk = (node: SyntaxNode, current: Scope): void => {
     if (node.type === "Command") {
-      const command = toSimple(node);
+      // 引数やリダイレクトのコマンド置換は、そのコマンドが始まる前の場所を引き継ぐ。
+      forEachChild(node, (child) => walk(child, current));
+      const words = [...(node.name ? [node.name] : []), ...node.args.filter((arg): arg is Word => arg.type === "Word")];
+      const start = unwrapStart(words.map((word) => word.value));
+      const rest = words.slice(start);
+      const inShell = words.slice(0, start).every((word) => word.value === "command" || word.value === "builtin");
+      const command = toSimple(node, rest, current.cwd);
       if (command) {
         out.push(command);
-        for (const inner of shellBodies(command)) ok = collect(inner, depth + 1, out) && ok;
+        for (const inner of shellBodies(command)) {
+          ok = collect(inner, depth + 1, inShell && rest[0]?.value === "eval" ? current : { ...current }, out) && ok;
+        }
+        if (inShell && rest[0]?.value === "cd") current.cwd = cdTarget(current.cwd, rest.slice(1));
       }
+      return;
     }
-    forEachChild(node, walk);
+    const isolated =
+      node.type === "Subshell" ||
+      node.type === "CommandExpansion" ||
+      node.type === "ArithmeticCommandExpansion" ||
+      node.type === "ProcessSubstitution" ||
+      node.type === "Function" ||
+      node.type === "Coproc" ||
+      (node.type === "Statement" && node.background);
+    const local = isolated ? { ...current } : current;
+    const pipeline = node.type === "Pipeline" && node.commands.length > 1;
+    forEachChild(node, (child) => walk(child, pipeline ? { ...local } : local));
   };
-  walk(script);
+  walk(script, scope);
   return ok;
 }
 
-function toSimple(node: Command): SimpleCommand | undefined {
-  const words: Word[] = [];
-  if (node.name) words.push(node.name);
-  for (const arg of node.args) if (arg.type === "Word") words.push(arg);
+/** 不明な場所からでも、絶対パスが現れれば追跡を再開できる。 */
+export function resolveFrom(cwd: string | undefined, target: string): string | undefined {
+  if (isAbsolute(target)) return resolve(target);
+  return cwd === undefined ? undefined : resolve(cwd, target);
+}
+
+function cdTarget(cwd: string | undefined, args: readonly Word[]): string | undefined {
+  const paths = args[0]?.value === "--" ? args.slice(1) : args;
+  const word = paths[0];
+  if (!word) return homedir();
+  if (paths.length !== 1 || word.value === "-" || (args[0]?.value !== "--" && word.value.startsWith("-")))
+    return undefined;
+  if (
+    word.parts?.some(
+      (part) =>
+        part.type !== "Literal" &&
+        part.type !== "SingleQuoted" &&
+        part.type !== "AnsiCQuoted" &&
+        !(part.type === "DoubleQuoted" && part.parts.every((child) => child.type === "Literal")),
+    )
+  )
+    return undefined;
+  if (word.text === "~" || word.text.startsWith("~/")) return resolve(homedir(), "." + word.value.slice(1));
+  if (word.text.startsWith("~")) return undefined;
+  return resolveFrom(cwd, word.value);
+}
+
+function toSimple(node: Command, rest: readonly Word[], cwd: string | undefined): SimpleCommand | undefined {
   const redirectTargets: string[] = [];
   const stdinBodies: string[] = [];
   for (const r of node.redirects) {
@@ -69,11 +121,10 @@ function toSimple(node: Command): SimpleCommand | undefined {
     if (r.type === "HereDoc") stdinBodies.push(r.body.text);
     if (r.type === "HereString" && r.target) stdinBodies.push(r.target.value);
   }
-  const start = unwrapStart(words.map((w) => w.value));
-  if (start >= words.length)
-    return redirectTargets.length > 0 ? { argv: [], quoted: [], redirectTargets, stdinBodies } : undefined;
-  const rest = words.slice(start);
+  if (rest.length === 0)
+    return redirectTargets.length > 0 ? { cwd, argv: [], quoted: [], redirectTargets, stdinBodies } : undefined;
   return {
+    cwd,
     argv: rest.map((w) => w.value),
     quoted: rest.map((w) => /^(["']|\$')/.test(w.text)),
     redirectTargets,

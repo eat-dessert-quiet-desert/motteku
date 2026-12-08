@@ -5,13 +5,11 @@
  * 読めなければ `body` は `undefined`（呼び手は素通りの合図として扱う）。
  */
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { dirAfter } from "./repo.ts";
-import { verbOf, type SimpleCommand } from "./shell.ts";
+import { resolveFrom, verbOf, type SimpleCommand } from "./shell.ts";
 
 /** `gh pr create` の読み取った中身。本文が読めなければ `body` は `undefined`。 */
 export interface PrCreate {
-  readonly dir: string;
+  readonly dir: string | undefined;
   readonly base: string;
   readonly head: string | undefined;
   readonly body: string | undefined;
@@ -20,20 +18,18 @@ export interface PrCreate {
 }
 
 /** コマンドの並びから `gh pr create` を探して読む。`cd <dir> &&` は追う。無ければ `undefined`。 */
-export function readPrCreate(commands: readonly SimpleCommand[], cwd: string): PrCreate | undefined {
-  let dir = cwd;
+export function readPrCreate(commands: readonly SimpleCommand[]): PrCreate | undefined {
   for (const command of commands) {
-    dir = dirAfter(dir, command);
     if (verbOf(command) !== "gh") continue;
     const args = command.argv.slice(1);
     const positional = args.filter((a) => !a.startsWith("-"));
     if (positional[0] !== "pr" || positional[1] !== "create") continue;
-    return parseCreate(command, args, dir);
+    return parseCreate(command, args, command.cwd);
   }
   return undefined;
 }
 
-function parseCreate(command: SimpleCommand, args: readonly string[], dir: string): PrCreate {
+function parseCreate(command: SimpleCommand, args: readonly string[], dir: string | undefined): PrCreate {
   let base = "main";
   let head: string | undefined;
   let body: string | undefined;
@@ -53,11 +49,12 @@ function parseCreate(command: SimpleCommand, args: readonly string[], dir: strin
   return { dir, base, head, body, fill };
 }
 
-function readBodyFile(path: string | undefined, command: SimpleCommand, dir: string): string | undefined {
+function readBodyFile(path: string | undefined, command: SimpleCommand, dir: string | undefined): string | undefined {
   if (path === undefined) return undefined;
   if (path === "-") return command.stdinBodies.length > 0 ? command.stdinBodies.join("\n") : undefined;
   try {
-    return readFileSync(resolve(dir, path), "utf8");
+    const file = resolveFrom(dir, path);
+    return file === undefined ? undefined : readFileSync(file, "utf8");
   } catch {
     return undefined;
   }

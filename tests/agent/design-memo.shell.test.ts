@@ -53,7 +53,7 @@ function branch(name: string, change: () => void, message = name): void {
 const LINK = "https://github.com/o/r/issues/1#issuecomment-123";
 
 function denial(command: string): string | undefined {
-  return designMemoCheck({ tool: "Bash", toolInput: { command }, cwd: REPO, commands: commandsOf(command) });
+  return designMemoCheck({ tool: "Bash", toolInput: { command }, cwd: REPO, commands: commandsOf(command, REPO) });
 }
 
 const HEAVY: readonly (readonly [string, () => void])[] = [

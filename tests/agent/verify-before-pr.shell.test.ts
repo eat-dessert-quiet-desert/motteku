@@ -44,7 +44,7 @@ function branch(label: string, files: readonly string[]): void {
 }
 
 function notice(command: string): string | undefined {
-  return verifyBeforePrCheck({ tool: "Bash", toolInput: { command }, cwd: REPO, commands: commandsOf(command) });
+  return verifyBeforePrCheck({ tool: "Bash", toolInput: { command }, cwd: REPO, commands: commandsOf(command, REPO) });
 }
 
 const CREATE = 'gh pr create --base main --title t --body "Closes #1"';

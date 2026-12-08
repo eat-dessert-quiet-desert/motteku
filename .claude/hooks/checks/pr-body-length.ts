@@ -18,8 +18,8 @@ export function prBodyChars(body: string): number {
   return [...writtenText(body)].length;
 }
 
-export const prBodyLengthCheck: Check = ({ commands, cwd }) => {
-  const pr = readPrCreate(commands ?? [], cwd);
+export const prBodyLengthCheck: Check = ({ commands }) => {
+  const pr = readPrCreate(commands ?? []);
   if (pr === undefined || pr.body === undefined) return undefined;
   const chars = prBodyChars(pr.body);
   if (chars <= PR_BODY_MAX_CHARS) return undefined;

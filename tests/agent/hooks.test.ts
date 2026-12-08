@@ -31,7 +31,7 @@ interface Case {
 function denial({ tool = "Bash", input, where = "tree" }: Case): string | undefined {
   const toolInput = typeof input === "string" ? { command: input } : input;
   const cwd = where === "main" ? MAIN : TREE;
-  const commands = tool === "Bash" ? commandsOf(String(toolInput["command"])) : undefined;
+  const commands = tool === "Bash" ? commandsOf(String(toolInput["command"]), cwd) : undefined;
   if (tool === "Bash" && commands === undefined) return undefined;
   for (const check of CHECKS) {
     const reason = check({ tool, toolInput, cwd, commands });

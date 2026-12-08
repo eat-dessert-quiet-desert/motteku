@@ -23,7 +23,7 @@ async function main(): Promise<string | undefined> {
   const { commandsOf } = await import("./lib/shell.ts");
   const { CHECKS } = await import("./checks/index.ts");
   const command = typeof toolInput["command"] === "string" ? toolInput["command"] : undefined;
-  const commands = tool === "Bash" && command !== undefined ? commandsOf(command) : undefined;
+  const commands = tool === "Bash" && command !== undefined ? commandsOf(command, cwd) : undefined;
   if (tool === "Bash" && commands === undefined) return undefined;
 
   for (const check of CHECKS) {
@@ -94,12 +94,18 @@ async function rulesContext(
   if (tool === "Bash" && commands) {
     const root = workTreeOf(cwd)?.root;
     if (root === undefined) return undefined;
-    const words = commands.flatMap((c) => [...c.argv.slice(1), ...c.redirectTargets]).filter(rules.looksLikePath);
-    const rels = words.map((w) => rules.relativeToRoot(root, path.resolve(cwd, w)));
-    const hits = rules.rulesFor(
-      rules.loadRules(root),
-      rels.filter((r): r is string => r !== undefined),
-    );
+    const { resolveFrom } = await import("./lib/shell.ts");
+    const rels = new Set<string>();
+    for (const command of commands) {
+      const words = [...command.argv.slice(1), ...command.redirectTargets].filter(rules.looksLikePath);
+      for (const word of words) {
+        const file = resolveFrom(command.cwd, word);
+        if (file === undefined || rules.relativeToRoot(root, file) === undefined) continue;
+        const owner = workTreeOf(path.dirname(file));
+        if (owner) rels.add(path.relative(owner.root, file));
+      }
+    }
+    const hits = rules.rulesFor(rules.loadRules(root), [...rels]);
     const fresh = rules.firstTimeInSession(hits, sessionId);
     return fresh.length > 0 ? rules.formatRules(fresh) : undefined;
   }
