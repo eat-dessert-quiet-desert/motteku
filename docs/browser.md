@@ -6,8 +6,8 @@
 
 | 仕組み                                  | 置き場                                                                 | 何を防ぐか                                                         |
 | --------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Playwright MCP を headless で立てる設定 | `pnpm mcp:setup`（`scripts/mcp-setup.ts`・`scripts/lib/mcp-setup.ts`） | ブラウザの窓が人の作業の最前面に出る（MCP の既定は headed）        |
-| 言語・時刻帯の1箇所                     | `scripts/lib/browser-locale.ts`（渡し忘れは lint）                     | 英語のブラウザで日付の欄の書式・幅を測る                           |
+| Playwright MCP を headless で立てる設定 | Claude Code は `pnpm mcp:setup`、Codex は `.codex/config.toml`         | ブラウザの窓が人の作業の最前面に出る（MCP の既定は headed）        |
+| 言語・時刻帯の1箇所                     | `scripts/lib/playwright-mcp.json`（テストは `browser-locale.ts` 経由） | 英語のブラウザで日付の欄の書式・幅を測る                           |
 | 閉じ忘れの見張り                        | Stop フック `.claude/hooks/stop/browser-left-open.ts`                  | 1つ残ると同じ作業場所の後続が `Browser is already in use` で詰まる |
 | 掃除口                                  | `pnpm mcp:reap [--browsers]`（`scripts/mcp-reap.ts`）                  | 詰まったとき `pkill` で全作業場所を巻き込む                        |
 | 保存まで押させる                        | Stop フック `.claude/hooks/stop/browser-unsaved.ts`                    | 確認を開いて閉じただけで「確かめた」と報告して終える               |
@@ -19,15 +19,21 @@
 
 照合（ブラウザの見分け・自分の子孫か）は `scripts/lib/mcp-browser.ts` の1箇所で、見張りと掃除口が同じ関数を読む。dev サーバーの見分けは `scripts/lib/dev-server.ts` で、子孫の見分けは同じ関数を使う。
 
-## 設定（`pnpm mcp:setup`）
+## Claude Code の設定（`pnpm mcp:setup`）
 
 - 登録は Claude Code の user スコープ。`.mcp.json` に書かない（同名なら user スコープが勝ち、効かない設定が残る）。プラグイン版の Playwright は `enabledPlugins` で切る（二重に立つと、設定が片方にしか効かない）。
-- 起動は `cd "$HOME" && exec npx @playwright/mcp@<版> --config ~/.claude/playwright-mcp.json --image-responses omit`。リポジトリの中で `npx` を叩くと devEngines（`onFail: download`）を踏む。版は `scripts/lib/mcp-setup.ts` の1箇所で固定する（`@latest` だとある朝から挙動が変わる）。
+- 起動は `cd "$HOME" && exec npx @playwright/mcp@<版> --config ~/.claude/playwright-mcp.json --image-responses omit`。リポジトリの中で `npx` を叩くと devEngines（`onFail: download`）を踏む。版は両クライアントとも `package.json` の開発依存で固定する（`@latest` だとある朝から挙動が変わる）。
 - 設定ファイルには足りないキーだけ足す。目で見たいときは手元の設定だけ `headless: false` にすればよく、流し直しても戻らない。
 - 効くのは MCP サーバーが次に立ち上がったとき（新しいセッション）から。
-- Codex には登録していない（作業場所を MCP の roots で渡すか確かめていない。渡さないと全作業場所が1つのプロファイルを取り合う）。Codex のブラウザ機能はこのリポジトリのフックが見張らないので、本番を開かないことを `.codex/config.toml` の読み替えに書いている。
 
-## プロファイルは作業場所ごと
+## Codex の設定
+
+- 確認する worktree を信頼済みのプロジェクトとして開く。`pnpm install --frozen-lockfile` で固定版の MCP が入り、初回は `pnpm exec playwright-mcp install-browser chromium-headless-shell` で対応するブラウザを入れる。新しいセッションで `/mcp` を開き、`playwright` の接続を確認する。
+- 起動時に `scripts/lib/playwright-mcp.json` を直接読む。Claude Code の設定の初期値もこのファイルにある。`--isolated` で接続ごとに Cookie とローカルストレージが分かれ、`browser_close` でその接続の状態を破棄する。
+- 閉じ忘れの Stop フックは Codex では素通りする。`pnpm mcp:reap --browsers` が探すのは永続プロファイルで、一時プロファイルは対象外。操作が失敗したときも同じセッションで `browser_close` を呼ぶ。
+- 信頼済みの PreToolUse は `mcp__playwright__*` の引数を既存の本番判定に渡す。ローカルの Codex CLI で、ダミーの本番ホスト名をページ内検索の語に渡し、ツールの実行前に拒否されることを確認した。代替の Codex ブラウザはこのフックの対象外。
+
+## Claude Code の永続プロファイルは作業場所ごと
 
 `<OS のキャッシュ>/ms-playwright-mcp/mcp-<channel>-<作業場所のパスの sha256 先頭7桁>`（macOS は `~/Library/Caches/`）。Chrome は1プロファイル1プロセスなので、同じ作業場所で2つ目は開けない。worktree ごとにパスが違うので並行作業は噛み合うが、1つ残すとその作業場所の後続が詰まる。
 

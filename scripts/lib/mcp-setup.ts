@@ -13,10 +13,11 @@
  *      `$HOME` でもプロファイルは作業場所ごとに分かれる。
  */
 import { toJsonArray, toJsonObject } from "../../lib/json.ts";
-import { LOCALE_ARGS, LOCALE_CONTEXT } from "./browser-locale.ts";
+import pkg from "../../package.json" with { type: "json" };
+import config from "./playwright-mcp.json" with { type: "json" };
 
-/** 使う @playwright/mcp の版。上げるときはここだけ。`@latest` にしない（プロファイル名・引数の形が版で変わる）。 */
-export const PLAYWRIGHT_MCP_VERSION = "0.0.83";
+/** 使う @playwright/mcp の版。package.json の開発依存と揃える。`@latest` にしない（プロファイル名・引数の形が版で変わる）。 */
+export const PLAYWRIGHT_MCP_VERSION = pkg.devDependencies["@playwright/mcp"];
 
 /** user スコープに登録する名前。フックの matcher・権限（`mcp__playwright__`）と揃える。 */
 export const MCP_SERVER_NAME = "playwright";
@@ -28,18 +29,7 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 
 /** このリポジトリの画面の確認に要る設定。 */
 export function requiredConfig(): Json {
-  return {
-    browser: {
-      browserName: "chromium",
-      launchOptions: {
-        channel: "chromium-headless-shell",
-        headless: true,
-        // MCP の設定ファイルには環境変数を書けない。macOS ならこれで効く（Linux で動かすなら LANG / LC_ALL が要る）。
-        args: [...LOCALE_ARGS],
-      },
-      contextOptions: { ...LOCALE_CONTEXT },
-    },
-  };
+  return config;
 }
 
 function isObject(v: Json | undefined): v is { [key: string]: Json } {
