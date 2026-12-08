@@ -1,5 +1,5 @@
 /**
- * PreToolUse のフックの入口。止める判定（checks/）と、触ったパスの規約の注入（lib/rules.ts）を1回の起動で行う。
+ * PreToolUse のフックの入口。止める判定（checks/）と、止めずに見せるもの（notices/・触ったパスの規約 lib/rules.ts）を1回の起動で行う。
  *
  * 1本にまとめているのは、Bash を呼ぶたびに Node を何本も起こさないため。判定ごとのテストは checks/ の単位で持つ。
  *
@@ -43,7 +43,11 @@ async function main(): Promise<string | undefined> {
     }
   }
 
-  const context = await rulesContext(tool, toolInput, cwd, input.session_id, commands);
+  const rules = await rulesContext(tool, toolInput, cwd, input.session_id, commands);
+  const notice =
+    commands &&
+    (await import("./notices/verify-before-pr.ts")).verifyBeforePr({ commands, cwd, sessionId: input.session_id });
+  const context = notice === undefined ? rules : [notice, rules].filter((t) => t !== undefined).join("\n\n");
   return context === undefined
     ? undefined
     : JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: context } });

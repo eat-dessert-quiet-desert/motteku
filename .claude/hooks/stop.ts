@@ -1,5 +1,6 @@
 /**
- * Stop のフックの入口。いまは閉じ忘れのブラウザ（stop/browser-left-open.ts）だけ。
+ * Stop のフックの入口。保存まで押していない画面確認（stop/browser-unsaved.ts）と、閉じ忘れのブラウザ（stop/browser-left-open.ts）。
+ * 両方に当たるときは押し直しを先に言う（押すにはブラウザが要る。閉じ忘れは次のターンで言う）。
  *
  * 作法（pre-tool-use.ts と同じ）: 判定できないとき（入力が壊れている・transcript が読めない）は何も出さずに終わる。
  * 終了コードは常に 0。`stop_hook_active` が true（止めた後の続き）なら必ず素通りする。
@@ -16,6 +17,9 @@ async function main(): Promise<string | undefined> {
   if (input["stop_hook_active"] === true) return undefined;
   const transcript = input["transcript_path"];
   if (typeof transcript !== "string" || transcript === "") return undefined;
+
+  const unsaved = (await import("./stop/browser-unsaved.ts")).browserUnsaved(transcript);
+  if (unsaved !== undefined) return JSON.stringify({ decision: "block", reason: unsaved });
 
   const { ownerClaude, processTable } = await import("../../scripts/lib/mcp-browser.ts");
   const left = await import("./stop/browser-left-open.ts");

@@ -67,6 +67,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "node scripts/db/migrate-local.ts",
     "db:seed": "node scripts/db/seed.ts",
+    "db:reset": "node scripts/db/reset.ts",
     "gate": "bash scripts/gate.sh",
     "wt:new": "bash scripts/worktree/create.sh",
     "wt:setup": "bash scripts/worktree/setup.sh",
