@@ -7,6 +7,7 @@
  */
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { iconButtonClass } from "./field.ts";
 import { Icon } from "./Icon.tsx";
 import { noticeDurationMs } from "./toast-duration.ts";
 import { dismissToast, serverToastSnapshot, subscribeToasts, type Toast, toastSnapshot } from "./toast-store.ts";
@@ -54,7 +55,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         type="button"
         onClick={() => dismissToast(toast.id)}
         aria-label="閉じる"
-        className="-m-2 grid size-10 shrink-0 place-items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-brand"
+        className={`${iconButtonClass()} -m-2 control-focus-inverse`}
       >
         <Icon name="close" />
       </button>

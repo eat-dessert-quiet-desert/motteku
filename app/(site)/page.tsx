@@ -1,5 +1,5 @@
 import { ActionRow } from "../../components/ActionRow.tsx";
-import { fieldClass } from "../../components/field.ts";
+import { TextField } from "../../components/TextField.tsx";
 import { Form } from "../../components/Form.tsx";
 import { Heading } from "../../components/Heading.tsx";
 import { ItemRows } from "../../components/sheets/ItemRows.tsx";
@@ -13,17 +13,17 @@ export default function Home() {
   return (
     <>
       <Heading level={1} icon="sheet">
-        motteku
+        持ち寄り表を作る
       </Heading>
       <Form action={createSheet} aria-label="表を作る" className="flex flex-col gap-6">
-        <input
+        <TextField
           name={SHEET_FIELDS.title}
-          aria-label="表題"
-          placeholder="表題"
+          id="sheet-title"
+          label="表題（必須）"
+          placeholder="例：持ち寄り会"
           required
           maxLength={TEXT_LIMITS.short}
           autoComplete="off"
-          className={`${fieldClass()} text-lg font-bold`}
         />
         <ItemRows />
         <ActionRow>

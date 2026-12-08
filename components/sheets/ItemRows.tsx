@@ -1,80 +1,118 @@
-/**
- * 表を作るフォームの品目の行。名前と必要数を1行に並べ、＋で行を足し、ゴミ箱で取り除く。
- * 必要数は − / ＋ で増減する（components/Stepper.tsx）。欄の名前と上限は lib/sheets/input.ts と揃える。
- */
+/** 作成フォームの行。表示順で送信し、入力とフォーカスは行の安定キーで持ち回る。 */
 "use client";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { TEXT_LIMITS } from "../../lib/forms.ts";
 import { MAX_ITEMS, REQUIRED_MAX, REQUIRED_MIN, SHEET_FIELDS } from "../../lib/sheets/input.ts";
-import { fieldClass } from "../field.ts";
 import { Icon } from "../Icon.tsx";
 import { Stepper } from "../Stepper.tsx";
-import { TEXT_LIMITS } from "../../lib/forms.ts";
+import { TextField } from "../TextField.tsx";
 
 interface Row {
-  readonly key: number;
-  readonly required: number;
+  key: number;
+  name: string;
+  required: number;
 }
 
-const FIRST_ROWS = 3;
-
 export function ItemRows() {
-  const [rows, setRows] = useState<readonly Row[]>(() =>
-    Array.from({ length: FIRST_ROWS }, (_, key) => ({ key, required: REQUIRED_MIN })),
-  );
-  const [nextKey, setNextKey] = useState(FIRST_ROWS);
+  const [rows, setRows] = useState<Row[]>([{ key: 0, name: "", required: REQUIRED_MIN }]);
+  const [confirmKey, setConfirmKey] = useState<number | null>(null);
+  const nextKey = useRef(1);
+  const focusKey = useRef<number | null>(null);
+  const needsItem = rows.every((row) => row.name.trim() === "");
 
-  const setRequired = (key: number, required: number) =>
-    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, required } : r)));
+  useLayoutEffect(() => {
+    if (focusKey.current !== null) document.getElementById(`item-name-${focusKey.current}`)?.focus();
+    focusKey.current = null;
+  }, [rows]);
+
+  const update = (key: number, change: Partial<Pick<Row, "name" | "required">>) =>
+    setRows((rs) => rs.map((row) => (row.key === key ? { ...row, ...change } : row)));
+
   const add = () => {
-    setRows((rs) => [...rs, { key: nextKey, required: REQUIRED_MIN }]);
-    setNextKey((k) => k + 1);
+    const key = nextKey.current++;
+    focusKey.current = key;
+    setRows((rs) => [...rs, { key, name: "", required: REQUIRED_MIN }]);
+    setConfirmKey(null);
   };
-  const remove = (key: number) => setRows((rs) => rs.filter((r) => r.key !== key));
+
+  const remove = (row: Row, index: number) => {
+    if (row.name.trim() && confirmKey !== row.key) {
+      setConfirmKey(row.key);
+      return;
+    }
+    focusKey.current = (rows[index + 1] ?? rows[index - 1])?.key ?? null;
+    setRows((rs) => rs.filter((r) => r.key !== row.key));
+    setConfirmKey(null);
+  };
 
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="sr-only">品目と必要数</legend>
+    <fieldset className="sheet-rows flex flex-col gap-3">
+      <legend className="mb-3 font-bold">品目（1つ以上必須）</legend>
       <input type="hidden" name={SHEET_FIELDS.rows} value={rows.length} />
-      <ul className="flex flex-col gap-3">
-        {rows.map((row, i) => (
-          <li key={row.key} className="flex items-center gap-2">
-            <input
-              name={SHEET_FIELDS.itemName(i)}
-              aria-label={`品目${i + 1}`}
-              placeholder="品目"
-              maxLength={TEXT_LIMITS.short}
-              required={i === 0}
-              autoComplete="off"
-              className={fieldClass()}
-            />
-            <input type="hidden" name={SHEET_FIELDS.itemRequired(i)} value={row.required} />
-            <Stepper
-              label={`品目${i + 1}の必要数`}
-              value={row.required}
-              min={REQUIRED_MIN}
-              max={REQUIRED_MAX}
-              onChange={(n) => setRequired(row.key, n)}
-            />
-            <button
-              type="button"
-              onClick={() => remove(row.key)}
-              disabled={rows.length === 1}
-              aria-label={`品目${i + 1}を取り除く`}
-              className="grid size-12 shrink-0 place-items-center rounded-xl text-muted hover:bg-canvas hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:invisible"
-            >
-              <Icon name="remove" />
-            </button>
-          </li>
-        ))}
+      <ul className="flex flex-col gap-4">
+        {rows.map((row, i) => {
+          const label = `品目${i + 1}`;
+          const confirming = confirmKey === row.key;
+          return (
+            <li key={row.key} className="sheet-row">
+              <div className="sheet-row__label">
+                <TextField
+                  id={`item-name-${row.key}`}
+                  label={label}
+                  name={SHEET_FIELDS.itemName(i)}
+                  placeholder="例：紙皿"
+                  maxLength={TEXT_LIMITS.short}
+                  required={needsItem && i === 0}
+                  autoComplete="off"
+                  value={row.name}
+                  onChange={(e) => update(row.key, { name: e.currentTarget.value })}
+                />
+              </div>
+              <Stepper
+                name={SHEET_FIELDS.itemRequired(i)}
+                includeInForm={row.name.trim() !== ""}
+                subject={label + "の"}
+                label="必要数"
+                value={row.required}
+                min={REQUIRED_MIN}
+                max={REQUIRED_MAX}
+                onChange={(required) => update(row.key, { required })}
+              />
+              <button
+                type="button"
+                onClick={() => remove(row, i)}
+                disabled={rows.length === 1}
+                aria-label={label + (confirming ? "の削除を確定" : "を取り除く")}
+                className="control-focus inline-flex min-h-12 min-w-12 items-center justify-center gap-1 rounded-xl text-muted hover:bg-canvas hover:text-danger disabled:hidden"
+              >
+                <Icon name="remove" />
+                {confirming && "削除を確定"}
+              </button>
+              {confirming && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    document.getElementById(`item-name-${row.key}`)?.focus();
+                    setConfirmKey(null);
+                  }}
+                  className="control-focus min-h-12 rounded-xl px-2 font-bold"
+                >
+                  残す
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <button
         type="button"
         onClick={add}
         disabled={rows.length >= MAX_ITEMS}
         aria-label="品目を足す"
-        className="flex h-12 items-center justify-center rounded-xl border-2 border-dashed border-line text-muted hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:hidden"
+        className="control-focus flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-control text-muted hover:border-brand hover:text-brand disabled:hidden"
       >
-        <Icon name="add" className="size-6 shrink-0" />
+        <Icon name="add" />
+        品目を足す
       </button>
     </fieldset>
   );
