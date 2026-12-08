@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { dirAfter } from "./repo.ts";
 import { verbOf, type SimpleCommand } from "./shell.ts";
 
 /** `gh pr create` の読み取った中身。本文が読めなければ `body` は `undefined`。 */
@@ -22,9 +23,8 @@ export interface PrCreate {
 export function readPrCreate(commands: readonly SimpleCommand[], cwd: string): PrCreate | undefined {
   let dir = cwd;
   for (const command of commands) {
-    const verb = verbOf(command);
-    if (verb === "cd" && command.argv[1] !== undefined) dir = resolve(dir, command.argv[1]);
-    if (verb !== "gh") continue;
+    dir = dirAfter(dir, command);
+    if (verbOf(command) !== "gh") continue;
     const args = command.argv.slice(1);
     const positional = args.filter((a) => !a.startsWith("-"));
     if (positional[0] !== "pr" || positional[1] !== "create") continue;

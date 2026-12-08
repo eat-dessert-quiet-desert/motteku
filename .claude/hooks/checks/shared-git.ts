@@ -11,10 +11,9 @@
  *   判定する場所は、前にある `cd` と `git -C` を辿って決める。
  */
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { workTreeOf } from "../lib/repo.ts";
-import { gitSubcommand, verbOf } from "../lib/shell.ts";
+import { dirAfter, workTreeOf } from "../lib/repo.ts";
+import { gitSubcommand } from "../lib/shell.ts";
 import type { Check } from "../lib/types.ts";
 
 const DEFAULT_BRANCH = "main";
@@ -56,11 +55,7 @@ const CHECKOUT_CREATE = new Set(["-b", "-B", "--orphan", "--detach"]);
 export const sharedGitCheck: Check = ({ commands, cwd }) => {
   let dir = cwd;
   for (const command of commands ?? []) {
-    if (verbOf(command) === "cd") {
-      const target = command.argv[1];
-      dir = target === undefined || target === "~" ? homedir() : resolve(dir, target.replace(/^~(?=\/)/, homedir()));
-      continue;
-    }
+    dir = dirAfter(dir, command);
     const git = gitSubcommand(command);
     if (!git) continue;
     const where = git.dir === undefined ? dir : resolve(dir, git.dir);
