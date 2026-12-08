@@ -69,7 +69,7 @@ export default defineConfig((ctx) => {
         ASSETS: bindings.assets(),
         // 持ち寄り表の DB。マイグレーションは migrations/（drizzle-kit が書き、`cf d1 migrations apply` が当てる。docs/db.md）。
         DB: bindings.d1({ name: "motteku", id: ENVIRONMENTS[environment].d1Id() }),
-        // 画面に出す環境の名前（production 以外で出す。app/layout.tsx）。
+        // 画面に出す環境の名前（production 以外で出す。components/AppShell.tsx）。
         APP_ENV: bindings.text<EnvironmentName>(environment),
         // トップに載せるアクセス解析のビーコンの token。空なら出さない（components/AnalyticsBeacon.tsx）。
         WEB_ANALYTICS_TOKEN: bindings.text(ENVIRONMENTS[environment].webAnalyticsToken()),

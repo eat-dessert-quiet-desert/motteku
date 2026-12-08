@@ -1,6 +1,6 @@
 /**
  * 本番以外で、いまの環境の名前を画面の上端に出す（#19）。手元の画面を本番と取り違えて書き込まないため。
- * 本番かどうかの判定は呼ぶ側（app/layout.tsx）が `APP_ENV` で行い、ここは見せ方だけを持つ。押す操作を塞がない。
+ * 本番かどうかの判定は呼ぶ側（components/AppShell.tsx）が `APP_ENV` で行い、ここは見せ方だけを持つ。押す操作を塞がない。
  */
 export function EnvBadge({ name }: { name: string }) {
   return (
