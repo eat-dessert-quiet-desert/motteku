@@ -7,6 +7,7 @@
 #   3. git がこの worktree で コミット前のフックを見つけられるかを確かめる
 #   4. 手元の D1（作業場所の中の .cloudflare/state/）へマイグレーションを全部当て、未適用が残れば失敗で終える
 #      （`pnpm db:migrate:local`。マイグレーションをまだ持たない古いブランチでは飛ばす）
+#   5. 型の生成物を作る（`pnpm typegen`。無いまま eslint を流すと型情報つきのルールが数十件落ちる）
 #
 # create.sh から呼ぶ。フックを通らずに作った worktree（手で git worktree add した）でも、これを1回流せば同じ状態になる。
 # **stdout には何も出さない**（WorktreeCreate フックは stdout を worktree のパスとして読む）。経過はすべて stderr へ。
@@ -44,5 +45,10 @@ if [ -d "$DIR/migrations" ]; then
   say "手元の D1 へマイグレーションを当てる"
   (cd "$DIR" && pnpm -s db:migrate:local) >&2
 fi
+
+# 型の生成物（gitignore 済み）。commit の前の lint-staged とエディタは `pnpm lint` を通らないので、ここで揃える。
+# 軽い（1〜2秒）ので列には並ばない。typegen をまだ持たない古いブランチでは飛ばす。
+say "型を生成する（pnpm typegen）"
+(cd "$DIR" && pnpm -s run --if-present typegen) >&2
 
 say "できた: ${DIR}（dev サーバーは中で \`pnpm dev\`。ポートは vite が空いているものを選ぶ）"

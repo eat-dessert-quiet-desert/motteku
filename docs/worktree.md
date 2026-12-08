@@ -32,6 +32,7 @@
 | git のフック   | install の中で husky が `.husky/_` を作る。用意の最後に、コミット前のフックが見つかるかを確かめる                         |
 | 秘密のファイル | 本体の `.dev.vars*`・`.env*`（`*.example` を除く）を、worktree に無ければそのまま写す。中身は読まず・出さず・上書きしない |
 | Node の版      | `devEngines.runtime` で pnpm が入れる。マシンの PATH では決めない                                                         |
+| 型の生成物     | `pnpm typegen`（1〜2秒。列には並ばない）。commit の前の lint-staged とエディタの eslint が読む（`docs/testing.md`）       |
 
 揃えないもの:
 
