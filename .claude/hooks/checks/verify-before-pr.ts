@@ -1,14 +1,15 @@
 /**
- * `gh pr create` の直前に、画面を触った PR で押しておく項目を見せる（PreToolUse。止めない）。
+ * `gh pr create` の直前に、画面を触った PR で押しておく項目を見せる（警告の段。checks/index.ts の WARNINGS）。
  *
  * なぜ要るか: 押す項目は PR テンプレートの「画面を変えたとき」にあるが、エージェントは `--body` で本文を渡すので、
  * テンプレートを開かずに PR を作れる。パスで載る規約は「PR を出す前に」という時点を指せない。
  *
- * 止めずに見せるだけにする（まず警告で回して回数を見る。.claude/rules/agent-tooling.md）。`checks/` は止める判定の
- * 置き場なので、ここは別に置く。項目は持たず、テンプレートの節を読んで見せる（書き写すと片方が古くなる）。
+ * 止めずに見せるだけにする（まず警告で回して回数を見る。.claude/rules/agent-tooling.md）。
+ * 項目は持たず、テンプレートの節を読んで見せる（書き写すと片方が古くなる）。
  *
  * 黙るとき: `gh pr create` でない・画面（`app/`・`components/`。テストだけの変更は除く）を触っていない・
- * 本文に押した操作が書いてある・同じセッションで2回目・テンプレートが読めない。
+ * 本文に押した操作が書いてある・テンプレートが読めない。セッションで1回には絞らない（当たった回数をそのまま数える。
+ * 本文に押した操作を書けば黙る）。
  * 比べる先は `origin/<base>`（同名のローカルブランチは fetch で進まず、他人のマージぶんが差分に混ざる）。
  * 比べる先が分からないときは見せる側に倒す。
  */
@@ -17,8 +18,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPrCreate, writtenText } from "../lib/pr-create.ts";
 import { workTreeOf } from "../lib/repo.ts";
-import { firstTimeInSession } from "../lib/rules.ts";
-import type { SimpleCommand } from "../lib/shell.ts";
+import type { Check } from "../lib/types.ts";
 
 export const TEMPLATE = ".github/pull_request_template.md";
 export const SECTION = "## 画面を変えたとき";
@@ -62,15 +62,9 @@ function changedFiles(dir: string, base: string, head: string): string[] | undef
   }
 }
 
-export interface NoticeInput {
-  readonly commands: readonly SimpleCommand[];
-  readonly cwd: string;
-  readonly sessionId: string | undefined;
-}
-
 /** 見せる文。黙るなら undefined。 */
-export function verifyBeforePr({ commands, cwd, sessionId }: NoticeInput): string | undefined {
-  const pr = readPrCreate(commands, cwd);
+export const verifyBeforePrCheck: Check = ({ commands, cwd }) => {
+  const pr = readPrCreate(commands ?? [], cwd);
   if (pr === undefined) return undefined;
   if (pr.body !== undefined && hasPressed(pr.body)) return undefined;
   const root = workTreeOf(pr.dir)?.root;
@@ -86,8 +80,6 @@ export function verifyBeforePr({ commands, cwd, sessionId }: NoticeInput): strin
     return undefined;
   }
   if (section === "") return undefined;
-  // セッションで1回の印は、規約を載せるときと同じ置き方（lib/rules.ts）を使う。
-  if (firstTimeInSession([{ name: "verify-before-pr", paths: [], body: "" }], sessionId).length === 0) return undefined;
 
   const touched =
     screens === undefined
@@ -99,4 +91,4 @@ export function verifyBeforePr({ commands, cwd, sessionId }: NoticeInput): strin
     "押していない項目が残っているなら、いま押す（skill `verify-ui`）。押したら `gh pr edit --body-file` で、" +
     "本文の「押した操作:」にどの画面で何を押してどう変わったかを1行書く。押せなかったものは「確かめていないこと」に理由を書く。"
   );
-}
+};

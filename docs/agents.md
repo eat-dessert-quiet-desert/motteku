@@ -25,11 +25,27 @@ Claude Code と Codex の両方で、同じ指示・skill・歯止めが効く�
 フックは判定できないとき（入力が壊れている・構文が解析できない）は何もせず通す。フックの故障で日常の作業が止まる方が害が大きく、最後の砦は settings の deny にある。
 網羅はしていない（変数で名前を組み立てれば通る）。塞ぐのはうっかりの操作で、意図的な回避は指示書で禁じている。
 
+### 警告の段（止めずに回数を数える）
+
+新しく止めたい操作は、まず警告で回して回数を見てから deny にする。警告は `checks/index.ts` の `WARNINGS` に登録し、当たるとコマンドは通したまま、文をエージェントの文脈に載せて1行残す。
+
+| 警告するもの                                                                                                      | 理由                                                                                                                | 置き場                       |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| リポジトリ全体を見る `tsc` の直叩き（`pnpm exec tsc --noEmit` など。ファイル指定・`--version`・`--watch` は除く） | 重い工程の順番待ちを通らない（`docs/worktree.md`）。代わりは `pnpm typecheck`                                       | `checks/direct-tsc.ts`       |
+| 画面（`app/`・`components/`）を触っていて、本文の「押した操作:」が空の `gh pr create`                             | `--body` で本文を渡すと、PR テンプレートの「画面を変えたとき」を見ずに作れる。節を読んで見せる（`docs/browser.md`） | `checks/verify-before-pr.ts` |
+
+記録は本体のクローンの `.git/hook-warnings.log`（全 worktree で1本。コミットに入らない）で、1行が `日時<TAB>判定の名前<TAB>作業場所の名前`。コマンドの本文は残さない。回数は次で見る。
+
+```bash
+cut -f2 "$(git rev-parse --git-common-dir)/hook-warnings.log" | sort | uniq -c
+```
+
+deny に切り替えるときは、その判定を `WARNINGS` から `CHECKS` へ移し、例を `tests/agent/warnings.test.ts` から `hooks.test.ts` の MUST_DENY / MUST_ALLOW へ移す。
+
 もう1つ、フックは `.claude/rules/*.md` を、その `paths:` に当たるファイルを Write や Bash で触ったときにも載せる（Claude Code は Read したときにしか載せないため）。
 
 フックは1つの Node のプロセス（`pre-tool-use.ts`）にまとめてある。Bash を呼ぶたびに判定の数だけ Node を起こさないため。
 Stop のフックは `stop.ts`（保存まで押していない画面確認と、Playwright のブラウザの閉じ忘れ。`docs/browser.md`）。
-止めずに見せるもの（`notices/`）も同じ `pre-tool-use.ts` から出す（いまは PR 前に押す項目だけ。`docs/browser.md`）。
 動かす Node は `devEngines.runtime` で入る `node_modules/.bin/node`（`.claude/hooks/run.sh`）。
 
 ## Codex への渡し方

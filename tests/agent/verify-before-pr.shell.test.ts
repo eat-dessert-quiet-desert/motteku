@@ -1,29 +1,27 @@
 /**
- * PR 前に押す項目を見せるフック（.claude/hooks/notices/verify-before-pr.ts）を、一時リポジトリで回す。
+ * PR 前に押す項目を見せるフック（.claude/hooks/checks/verify-before-pr.ts。警告の段）を、一時リポジトリで回す。
  * このリポジトリ自身の差分には当てない（ブランチの中身で結果が変わるため）。
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WARNINGS } from "../../.claude/hooks/checks/index.ts";
 import { commandsOf } from "../../.claude/hooks/lib/shell.ts";
+import { WARNING_LOG } from "../../.claude/hooks/lib/warnings.ts";
 import {
   hasPressed,
   SECTION,
   sectionOf,
   TEMPLATE,
-  verifyBeforePr,
-} from "../../.claude/hooks/notices/verify-before-pr.ts";
+  verifyBeforePrCheck,
+} from "../../.claude/hooks/checks/verify-before-pr.ts";
 import { CHILD_TIMEOUT_MS, childEnv } from "../../lib/testing/child-env.ts";
 import { hookOutput, read, runHook } from "./helpers.ts";
 
 const REPO = realpathSync(mkdtempSync(join(tmpdir(), "motteku-verify-pr-")));
-const marks: string[] = [];
-afterAll(() => {
-  rmSync(REPO, { recursive: true, force: true });
-  for (const s of marks) rmSync(join(tmpdir(), `claude-rule-${s}-verify-before-pr`), { force: true });
-});
+afterAll(() => rmSync(REPO, { recursive: true, force: true }));
 
 function git(...args: string[]): string {
   return execFileSync("git", ["-C", REPO, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
@@ -58,11 +56,8 @@ function branch(label: string, files: readonly string[]): void {
   git("commit", "-q", "-m", label);
 }
 
-let n = 0;
-function notice(command: string, sessionId?: string): string | undefined {
-  const session = sessionId ?? `verify-${process.pid}-${Date.now()}-${++n}`;
-  marks.push(session);
-  return verifyBeforePr({ commands: commandsOf(command) ?? [], cwd: REPO, sessionId: session });
+function notice(command: string): string | undefined {
+  return verifyBeforePrCheck({ tool: "Bash", toolInput: { command }, cwd: REPO, commands: commandsOf(command) });
 }
 
 const CREATE = 'gh pr create --base main --title t --body "Closes #1"';
@@ -140,13 +135,6 @@ describe("黙るもの（MUST_SILENT）", () => {
     ])
       expect(notice(command), command).toBeUndefined();
   });
-
-  it("同じセッションで2回目", () => {
-    branch("silent-twice", ["app/page.tsx"]);
-    const session = `verify-twice-${process.pid}-${Date.now()}`;
-    expect(notice(CREATE, session)).toContain(ITEM);
-    expect(notice(CREATE, session)).toBeUndefined();
-  });
 });
 
 describe("読み取り", () => {
@@ -166,19 +154,19 @@ describe("読み取り", () => {
 });
 
 describe("入口（run.sh → pre-tool-use.ts）", () => {
-  it("止めずに additionalContext で見せる（permissionDecision を返さない）", () => {
+  it("警告の段に登録してあり、止めずに additionalContext で見せて、当たるたびに1行残す", () => {
+    expect(WARNINGS["verify-before-pr"]).toBe(verifyBeforePrCheck);
     branch("entry", ["app/page.tsx"]);
-    const session = `verify-entry-${process.pid}-${Date.now()}`;
-    marks.push(session);
-    const { stdout, status } = runHook({
-      tool_name: "Bash",
-      tool_input: { command: CREATE },
-      cwd: REPO,
-      session_id: session,
-    });
-    expect(status).toBe(0);
-    const out = hookOutput(stdout).hookSpecificOutput;
-    expect(out?.additionalContext).toContain(ITEM);
-    expect(out?.permissionDecision).toBeUndefined();
+    for (const count of [1, 2]) {
+      const { stdout, status } = runHook({ tool_name: "Bash", tool_input: { command: CREATE }, cwd: REPO });
+      expect(status).toBe(0);
+      const out = hookOutput(stdout).hookSpecificOutput;
+      expect(out?.additionalContext).toContain(ITEM);
+      expect(out?.permissionDecision).toBeUndefined();
+      const lines = readFileSync(join(REPO, ".git", WARNING_LOG), "utf8")
+        .trimEnd()
+        .split("\n");
+      expect(lines.map((l) => l.split("\t")[1])).toEqual(Array<string>(count).fill("verify-before-pr"));
+    }
   });
 });

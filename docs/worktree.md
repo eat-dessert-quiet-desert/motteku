@@ -68,6 +68,7 @@
 - ロックは `scripts/lib/single-run.sh` の1つの名前（`motteku-heavy`）で、`$TMPDIR` に `mkdir` で取る。名前は変えない（変えると、古い名前の worktree と列が割れる）
 - 待っている側には、先行の作業場所と経過秒を30秒ごとに出す。先行の CPU 時間が伸びていなければ、止まっているコマンドも出す（時間で自動に追い越さない）
 - 持ち主のプロセスが死んでいれば、次に待つ側が置き去りのロックを片づける。手で消すなら `rm -rf "${TMPDIR:-/tmp}/motteku-heavy.lock"`
+- `tsc` の直叩き（`pnpm exec tsc --noEmit` など）は列に並ばない。型検査は `pnpm typecheck` を使う。直叩きはフックが警告を出して回数を数えている（`docs/agents.md`「警告の段」）
 - テストのワーカーは手元 4 本で絞る（ゲートの中で他の工程と同時に走るため。`vitest.config.ts`）
 
 ## 決めたこと

@@ -1,5 +1,5 @@
 /**
- * PreToolUse のフックの入口。止める判定（checks/）と、止めずに見せるもの（notices/・触ったパスの規約 lib/rules.ts）を1回の起動で行う。
+ * PreToolUse のフックの入口。止める判定（checks/）と、触ったパスの規約の注入（lib/rules.ts）を1回の起動で行う。
  *
  * 1本にまとめているのは、Bash を呼ぶたびに Node を何本も起こさないため。判定ごとのテストは checks/ の単位で持つ。
  *
@@ -8,9 +8,10 @@
  *   - 判定できないとき（入力が壊れている・解析できない・部品が読めない）は何も出さずに終わる＝素通り。
  *     フックの故障で日常の作業が全部止まる方が害が大きい。最後の砦は settings.json の deny。
  *   - 終了コードは常に 0（2 は PreToolUse では「ブロック」の意味になる）。
+ *   - 警告の段（checks/index.ts の WARNINGS）は止めない。文を additionalContext に載せ、回数を残す。
  */
 import { readFileSync } from "node:fs";
-import type { HookInput } from "./lib/types.ts";
+import type { CheckContext, HookInput } from "./lib/types.ts";
 
 async function main(): Promise<string | undefined> {
   const input = JSON.parse(readFileSync(0, "utf8")) as HookInput;
@@ -43,14 +44,31 @@ async function main(): Promise<string | undefined> {
     }
   }
 
+  const warning = await warningsContext({ tool, toolInput, cwd, commands });
   const rules = await rulesContext(tool, toolInput, cwd, input.session_id, commands);
-  const notice =
-    commands &&
-    (await import("./notices/verify-before-pr.ts")).verifyBeforePr({ commands, cwd, sessionId: input.session_id });
-  const context = notice === undefined ? rules : [notice, rules].filter((t) => t !== undefined).join("\n\n");
-  return context === undefined
+  const context = [warning, rules].filter((c) => c !== undefined).join("\n\n");
+  return context === ""
     ? undefined
     : JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: context } });
+}
+
+/** 警告の段（checks/index.ts の WARNINGS）。止めずに文を載せ、当たった回数を残す。 */
+async function warningsContext(ctx: CheckContext): Promise<string | undefined> {
+  const { WARNINGS } = await import("./checks/index.ts");
+  const { formatWarnings, recordWarning } = await import("./lib/warnings.ts");
+  const reasons: string[] = [];
+  for (const [name, check] of Object.entries(WARNINGS)) {
+    let reason: string | undefined;
+    try {
+      reason = check(ctx);
+    } catch {
+      continue;
+    }
+    if (reason === undefined) continue;
+    recordWarning(ctx.cwd, name);
+    reasons.push(reason);
+  }
+  return reasons.length > 0 ? formatWarnings(reasons) : undefined;
 }
 
 async function rulesContext(

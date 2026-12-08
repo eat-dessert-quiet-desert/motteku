@@ -11,7 +11,7 @@
 | 閉じ忘れの見張り                        | Stop フック `.claude/hooks/stop/browser-left-open.ts`                  | 1つ残ると同じ作業場所の後続が `Browser is already in use` で詰まる |
 | 掃除口                                  | `pnpm mcp:reap [--browsers]`（`scripts/mcp-reap.ts`）                  | 詰まったとき `pkill` で全作業場所を巻き込む                        |
 | 保存まで押させる                        | Stop フック `.claude/hooks/stop/browser-unsaved.ts`                    | 確認を開いて閉じただけで「確かめた」と報告して終える               |
-| PR 前に押す項目を見せる                 | PreToolUse `.claude/hooks/notices/verify-before-pr.ts`（止めない）     | `--body` で本文を渡し、テンプレートの項目を見ずに PR を作る        |
+| PR 前に押す項目を見せる                 | 警告の段 `.claude/hooks/checks/verify-before-pr.ts`（止めない）        | `--body` で本文を渡し、テンプレートの項目を見ずに PR を作る        |
 | 本番を開かせない                        | PreToolUse `.claude/hooks/checks/prod-browser.ts`                      | ログイン無しで書き込める本番の表を変える                           |
 | 画像とスナップショット                  | `.gitignore`・settings の deny                                         | 画像のコミット（履歴から消せない）・文脈の食い潰し                 |
 
@@ -45,7 +45,7 @@
 - 見るのは transcript だけ（画面にもサーバーにも問い合わせない。道具の引数に要素の名前と URL が載っている）。数えるのは保存に当たる語の `browser_click` と Enter で、直後が「キャンセル」なら数えない。確認を開く押下だけを数えると「開いて閉じた」が保存に数えられるため。
 - 保存に当たる語は `browser-unsaved.ts` の `SAVE_WORDS`。`SubmitButton` の文言がどれにも当たらなければテストが落ちるので、画面を足したら語を足す。
 - 試したデータは `pnpm db:reset` で戻す（この作業場所の手元の D1 だけ）。押せない事情があるなら理由を報告に書けば足り、次のターンは黙る。
-- PR を作るときは、画面（`app/`・`components/`。テストだけの変更は除く）を `origin/<base>` から触っていて、本文の「押した操作:」が空なら、テンプレートの「画面を変えたとき」を読んで見せる。止めない（回数を見てから決める）。同じセッションで1回。
+- PR を作るときは、画面（`app/`・`components/`。テストだけの変更は除く）を `origin/<base>` から触っていて、本文の「押した操作:」が空なら、テンプレートの「画面を変えたとき」を読んで見せる。止めずに、当たった回数を残す（警告の段。`docs/agents.md`）。
 
 ## 画面のサイズ
 
