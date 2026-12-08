@@ -15,6 +15,7 @@ const KILLERS = new Set(["pkill", "killall"]);
 
 const reason = (root: string) =>
   "名前一致の pkill / killall は、別の worktree や人が使っている dev サーバーまで止めてしまう。" +
+  "自分が立てた dev サーバーなら `pnpm dev:stop`（作業場所と持ち主を確かめて、このセッションの分だけ止める）。それ以外は、" +
   "止めたいプロセスの PID を `lsof -nP -iTCP:<ポート> -sTCP:LISTEN` で引き、`lsof -a -p <PID> -d cwd` で作業場所が" +
   `自分（${root}）の中だと確かめてから \`kill <PID>\` する。` +
   "Playwright のブラウザ・MCP サーバーなら `pnpm mcp:reap --browsers` / `pnpm mcp:reap`（自分の作業場所の分と孤児だけ落とす）。";

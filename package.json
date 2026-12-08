@@ -53,6 +53,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "dev:stop": "node scripts/dev-stop.ts",
     "build": "bash scripts/with-lock.sh vite build --mode local-build",
     "start": "vite preview --mode local-build",
     "deploy": "node --env-file-if-exists=.env scripts/deploy-account.ts && vinext-cloudflare deploy --env production",
