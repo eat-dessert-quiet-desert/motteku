@@ -1,17 +1,11 @@
 import { eq, sum } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startTestDb, type TestDb } from "../testing/d1.ts";
+import { describe, expect, it } from "vitest";
+import { setupTestDb } from "../testing/d1-lifecycle.ts";
 import { saveClaims, setClaim, setRequired } from "./claims.ts";
 import { isUniqueViolation } from "./errors.ts";
 import { claims, items, participants, sheets } from "./schema.ts";
 
-let t: TestDb;
-beforeAll(async () => {
-  t = await startTestDb();
-});
-afterAll(async () => {
-  await t.dispose();
-});
+const t = setupTestDb();
 
 /** 表を1つ作り、必要数 `required` の品目1つと、参加者 `people` 人を足す。テストごとに別の表を使う。 */
 async function seed(required: number, people: number) {

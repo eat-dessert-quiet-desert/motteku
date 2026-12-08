@@ -1,22 +1,16 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { hashLinkToken } from "../access/link-token.ts";
 import { findParticipantByKey, findSheetIdByParticipantToken } from "../access/participant-lookup.ts";
 import { findSheetIdByOrganizerToken } from "../access/sheet-lookup.ts";
 import { saveClaims, setClaim } from "../db/claims.ts";
 import { participants } from "../db/schema.ts";
-import { startTestDb, type TestDb } from "../testing/d1.ts";
+import { setupTestDb } from "../testing/d1-lifecycle.ts";
 import { insertSheet } from "./create.ts";
 import { insertParticipant, joinWithClaims } from "./join.ts";
 import { organizerView, participantView } from "./queries.ts";
 
-let t: TestDb;
-beforeAll(async () => {
-  t = await startTestDb();
-});
-afterAll(async () => {
-  await t.dispose();
-});
+const t = setupTestDb();
 
 describe("表を作って幹事のリンクで開く", () => {
   it.each([1, 12, 13, 50])("%i 品目の順番と必要数を保つ", async (count) => {

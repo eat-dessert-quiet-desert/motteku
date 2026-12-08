@@ -1,18 +1,12 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { cspReports } from "../db/schema.ts";
-import { startTestDb, type TestDb } from "../testing/d1.ts";
+import { setupTestDb } from "../testing/d1-lifecycle.ts";
 import { jstMidnightUtc } from "../time.ts";
 import type { CspViolation } from "./report.ts";
 import { DAILY_ROW_CAP, recordCspViolations } from "./store.ts";
 
-let t: TestDb;
-beforeAll(async () => {
-  t = await startTestDb();
-});
-afterAll(async () => {
-  await t.dispose();
-});
+const t = setupTestDb();
 
 function violation(i: number): CspViolation {
   return { directive: "script-src-elem", blocked: `https://x${i}.example`, page: "/", source: "" };
