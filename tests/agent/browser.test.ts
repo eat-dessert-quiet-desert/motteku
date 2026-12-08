@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { browserLeftOpen, lastPlaywrightUse } from "../../.claude/hooks/stop/browser-left-open.ts";
 import { isProdHost, prodHostsIn, WORKER_NAME } from "../../.claude/hooks/checks/prod-browser.ts";
 import cloudflareConfig from "../../cloudflare.config.ts";
-import { LOCALE_ARGS, LOCALE_CONTEXT } from "../../scripts/lib/browser-locale.ts";
 import {
   elapsedMinutes,
   isDescendant,
@@ -41,8 +40,8 @@ describe("MCP の設定（pnpm mcp:setup）", () => {
     expect(required).toEqual({
       browser: {
         browserName: "chromium",
-        launchOptions: { channel: "chromium-headless-shell", headless: true, args: [...LOCALE_ARGS] },
-        contextOptions: { ...LOCALE_CONTEXT },
+        launchOptions: { channel: "chromium-headless-shell", headless: true, args: ["--lang=ja-JP"] },
+        contextOptions: { locale: "ja-JP", timezoneId: "Asia/Tokyo" },
       },
     });
   });
@@ -66,7 +65,7 @@ describe("MCP の設定（pnpm mcp:setup）", () => {
         launchOptions: { headless: false, args: ["--lang=ja-JP", "--foo"], channel: "chromium-headless-shell" },
         initPage: ["/x.cjs"],
         browserName: "chromium",
-        contextOptions: { ...LOCALE_CONTEXT },
+        contextOptions: { locale: "ja-JP", timezoneId: "Asia/Tokyo" },
       },
     });
     expect(added).toEqual(["browser.browserName", "browser.launchOptions.channel", "browser.contextOptions"]);

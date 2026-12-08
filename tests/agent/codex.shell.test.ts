@@ -28,6 +28,12 @@ describe("変換スクリプト（.codex/hooks/claude-hooks.sh）に Codex の�
     expect(run({ tool_name: "Bash", tool_input: { command: "gh pr merge 1" } })?.permissionDecision).toBe("deny");
   });
 
+  it("Playwright の本番ホスト名を含む引数は止め、localhost は通す", () => {
+    const find = (text: string) => run({ tool_name: "mcp__playwright__browser_find", tool_input: { text } });
+    expect(find("motteku.example.workers.dev")?.permissionDecision).toBe("deny");
+    expect(find("http://localhost:5173")).toBeUndefined();
+  });
+
   it("パッチで .env を書くのを止める", () => {
     expect(run(patch(".env"))?.permissionDecision).toBe("deny");
   });

@@ -1,6 +1,5 @@
 /**
- * 自動操作のブラウザを、参加者と同じ言語・時刻帯で立てる設定の1箇所。
- * Playwright MCP の設定（scripts/lib/mcp-setup.ts）と、これから足すテストランナー・スクリプトのブラウザがここだけを読む。
+ * テストとスクリプトのブラウザにも Playwright MCP と同じ言語・時刻帯を渡す。
  *
  * 日付・時刻の入力欄の中身は DOM ではなくブラウザが描くので、見える書式と幅はブラウザの UI 言語で決まる
  * （既定の Chromium は英語で `mm/dd/yyyy`・12時間制）。3つとも要る:
@@ -12,13 +11,12 @@
  * lint が落とす（lib/eslint/restricted-syntax.ts の BROWSER_LOCALE）。
  */
 
-export const LOCALE = "ja-JP";
+import config from "./playwright-mcp.json" with { type: "json" };
+
 export const POSIX_LOCALE = "ja_JP.UTF-8";
-/** 暦は JST の1つだけ（lib/time.ts と同じ前提）。 */
-export const TIMEZONE = "Asia/Tokyo";
 
 /** 起動引数。MCP の設定ファイルの `launchOptions.args` もこれを使う。 */
-export const LOCALE_ARGS: readonly string[] = [`--lang=${LOCALE}`];
+export const LOCALE_ARGS: readonly string[] = config.browser.launchOptions.args;
 
 /** いまの環境変数（Playwright の `env` は文字列だけを取り、渡すと process.env を引き継がないので広げてから上書きする）。 */
 const inheritedEnv = (): Record<string, string> =>
@@ -31,4 +29,4 @@ export const LOCALE_LAUNCH = {
 };
 
 /** `browser.newContext()` に広げるもの。MCP の設定ファイルの `contextOptions` もこれを使う。 */
-export const LOCALE_CONTEXT = { locale: LOCALE, timezoneId: TIMEZONE } as const;
+export const LOCALE_CONTEXT = config.browser.contextOptions;
