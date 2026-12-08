@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createSheet, claimItems } from "../sheets/actions.ts";
 import { receiveCspReport } from "../csp/receive.ts";
 import { hashLinkToken } from "./link-token.ts";
-import { allowActionWrite } from "./write-limit.ts";
+import { editItems } from "../sheets/edit-action.ts";
 import { HUMAN_CHECK_FAILED, WRITE_LIMITED } from "../copy/errors.ts";
 
 const state = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ it("作成・回答・CSP 報告を D1 に届く前に止め、編集と回答�
   for (const action of [createSheet, claimItems]) {
     expect(await action(new FormData())).toEqual({ ok: false, message: WRITE_LIMITED });
   }
-  expect(await allowActionWrite("edit")).toBe(false);
+  expect(await editItems("表", new FormData())).toEqual({ ok: false, message: WRITE_LIMITED });
   const request = new Request("https://example.com/api/csp-report", { method: "POST", headers: state.h, body: "{}" });
   await receiveCspReport(request);
   expect(request.bodyUsed).toBe(false);

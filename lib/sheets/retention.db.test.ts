@@ -1,17 +1,11 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
-import { startTestDb, type TestDb } from "../testing/d1.ts";
+import { expect, it } from "vitest";
+import { setupTestDb } from "../testing/d1-lifecycle.ts";
 import { isCapacityViolation } from "../db/errors.ts";
 import { insertSheet } from "./create.ts";
 import { expireSheets } from "./retention.ts";
 import { SHEET_RETENTION_DAYS } from "./limits.ts";
 
-let t: TestDb;
-beforeAll(async () => {
-  t = await startTestDb();
-});
-afterAll(async () => {
-  await t.dispose();
-});
+const t = setupTestDb();
 
 it("期限の内側と境界を残し、期限を過ぎた表とその子だけを消す", async () => {
   const input = { title: "持ち寄り", items: [{ name: "器", required: 1 }] };
