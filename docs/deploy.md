@@ -18,7 +18,8 @@ Cloudflare のアカウント・D1 の作成・デプロイは運営者（人）
 
 1. `.env.example` を写して `.env` を作り、`CLOUDFLARE_ACCOUNT_ID` を書く（`WEB_ANALYTICS_TOKEN` は下の「アクセス解析と Core Web Vitals」で入れる。空のままでもデプロイできる）。このリポジトリで使う Cloudflare のログインを済ませておく。
 2. 本番の D1 を作る: `pnpm exec cf d1 create --name motteku`。出てきた id を `.env` の `PRODUCTION_D1_ID` に書く。
-3. マイグレーションを当てる: `pnpm exec cf d1 migrations list <本番の D1 の id>` で未適用のものを見て、`lib/db/migration-ledger.ts` の `BREAKING_MIGRATIONS` に載っているものがあれば、その出し方に従う（`contract` は宣言を消した版がもう本番に出ていることを確かめる。`maintenance` は人の少ない時間に当て、続けてすぐ 4 へ進む）。そのうえで `pnpm exec cf d1 migrations apply <本番の D1 の id>`（`--local` を付けない）。
+3. マイグレーションを当てる: `pnpm db:migrate:prod`。`.env` の `PRODUCTION_D1_ID` を宛先にして、未適用のものを出し、`cf` の確認に答えると当てる。最後に未適用が残っていないことまで確かめる。
+   - 未適用のうち `lib/db/migration-ledger.ts` の `BREAKING_MIGRATIONS` に載っているものがあれば、出し方を見せて止まる。`contract` は宣言を消した版がもう本番に出ていることを、`maintenance` は人の少ない時間であることを確かめ、`pnpm db:migrate:prod --breaking-ok` で当てて、続けてすぐ 4 へ進む。
 4. デプロイする: `pnpm run deploy`。アカウント ID が無い・D1 の id が無いと、出る前に止まる。
 5. 下の「本番で確かめること」を流し、結果を issue に書く。
 
@@ -58,7 +59,7 @@ Cloudflare のアカウント・D1 の作成・デプロイは運営者（人）
 3. 報告を引く（`csp_reports`。同じ日・同じ違反は1行で `hits` が回数、新しい行は1日50行まで）:
 
    ```bash
-   pnpm exec cf d1 query <本番の D1 の id> --sql "select day, directive, blocked, page, source, hits from csp_reports order by day desc, hits desc limit 50"
+   pnpm exec cf d1 query "$(sed -n 's/^PRODUCTION_D1_ID=//p' .env)" --sql "select day, directive, blocked, page, source, hits from csp_reports order by day desc, hits desc limit 50"
    ```
 
    - `source` が空の行は、拡張機能の差し込みなど自オリジンの外から出た違反で、アプリで直すものが無い

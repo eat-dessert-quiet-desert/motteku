@@ -8,7 +8,7 @@
 2. `pnpm db:generate` で `migrations/` に SQL を足す
 3. **生成された SQL を目視する**（改名が「消して足す」になっていないか、既存の行で落ちる制約を足していないか、表の作り直し（`__new_`）になっていないか）。旧いコードを壊す文が出たら下の「段に割る」
 4. `pnpm db:migrate:local` で手元の D1 に当てる（worktree を作るときにも自動で当たる）
-5. 本番へ当てるのは運営者（`cf d1 migrations apply <id>`）。エージェントは流すコマンドを示して止まる
+5. 本番へ当てるのは運営者（`pnpm db:migrate:prod`。宛先は `.env` の `PRODUCTION_D1_ID`。`docs/deploy.md`）。エージェントは流すコマンドを示して止まる
 
 - drizzle の migrator と `drizzle-kit push` は使わない。当てる口は `cf d1 migrations apply` の1つで、`d1_migrations` 表にファイル名で記録される
 - 並行ブランチで同じ番号の migration ができたら、`main` を取り込んでから自分の migration を消し、`pnpm db:generate` をやり直す（journal と .sql の食い違いはテストが落とす）

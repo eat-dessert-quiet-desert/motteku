@@ -69,6 +69,7 @@
     "test:browser": "vitest run --project browser",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "node scripts/db/migrate-local.ts",
+    "db:migrate:prod": "node --env-file-if-exists=.env scripts/db/migrate-production.ts",
     "db:seed": "node scripts/db/seed.ts",
     "db:reset": "node scripts/db/reset.ts",
     "dup": "jscpd",
