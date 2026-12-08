@@ -10,7 +10,7 @@
 #
 #   A: typecheck → lint → build   … lint は型情報つきで tsc と同じ対象を読む。build は Vite（型を見ない）
 #   B: test → test:shell           … node の層と、フック・このスクリプトをシェルごと起こす層
-#   C: lockfile → format:check     … 誰とも競合しない
+#   C: lockfile → format:check → dup … 誰とも競合しない。dup は書き写しを origin/main と比べる（.jscpd.json）
 #
 # ## 落ちたときの出し方
 #
@@ -103,6 +103,7 @@ lanes="$lanes $!"
   # package.json と pnpm-lock.yaml が食い違っていないか（node_modules には触らない）。
   step lockfile pnpm install --lockfile-only --frozen-lockfile --ignore-scripts || rc=1
   step format:check pnpm run format:check "${CACHE[@]}" || rc=1
+  step dup pnpm run dup || rc=1
   exit $rc
 ) </dev/null &
 lanes="$lanes $!"

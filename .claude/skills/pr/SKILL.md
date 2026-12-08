@@ -27,6 +27,7 @@ git diff --stat origin/main...HEAD
 git diff origin/main...HEAD -U0 -- '*.ts' '*.tsx' | grep -E '^\+(export )?(async )?(function|const|class) '
 ```
 
+字面の書き写しは品質ゲートの `dup` が落とすので、ここで見るのは機械が拾えない分（名前を変えた同じ処理・標準機能の自作）。
 それぞれ、既存に似たものが無いか（名前だけでなく中身の形と中で呼ぶ API で grep）・台帳（`docs/selection.md`）・標準機能・既存の依存で済まないか・差分の中で2回書いていないか・設計メモからずれていないかを確かめる。
 `lib/` 直下か `components/` 直下にドメインを読まない新しい関数が出たときだけ、比べる先と観点を渡して別の文脈に見させる（skill `delegate`。自分の結論は渡さない）。観点と費用は `docs/design-memo.md`。
 調べて結論を出した分野は、台帳に1行足す。
