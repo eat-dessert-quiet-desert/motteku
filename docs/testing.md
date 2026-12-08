@@ -16,7 +16,7 @@
 - 実ブラウザの層は jsdom を使わない。アプリと同じ CSS（`app/globals.css`）を読み、部品は `lib/testing/render.tsx` で描く。事前バンドルは毎回作り直し、置き場は vitest のプロセスごとに分ける（`scripts/lib/browser-cache.ts`。同じ作業場所で別の vitest が起動しても足元が消えない）。毎テストの前にポインタを画面外へ退かす（`lib/testing/browser-setup.ts`）。失敗時のスクショは出さない。
 - ブラウザは headless shell だけを入れる（手元は `pnpm exec playwright install --only-shell chromium`、CI は `--with-deps` を付けて `ci.yml` が入れる）。
 - どの層でも走らないテストを置くと `tests/test-layers.test.ts` が落ちる。
-- 走査テストのファイルの集め方は `lib/testing/sources.ts`、子プロセスの env と打ち切りは `lib/testing/child-env.ts` の1箇所に寄せる（自前で書くと走査テストが落とす）。
+- 走査テストのファイルの集め方は `lib/testing/sources.ts`、子プロセスの env と打ち切りは `lib/testing/child-env.ts` の1箇所に寄せる（自前で書くと走査テストが落とす）。一時の git リポジトリは `lib/testing/temp-repo.ts` で作る。
 - 各走査テストには「空振りしていない」it（件数の下限と、陽性・陰性の見本）を置く。報告は `相対パス:行（理由）` の配列で、直し方は失敗の文に書く。
 
 ## 型と lint で落とす書き方
@@ -42,17 +42,18 @@
 
 `main` 向けの PR とマージキューで、必須チェック `quality-gate` が全工程を回す。手元で同じ工程を確かめたいときは `pnpm gate` を実行する。
 
-| レーン | 工程（直列）             | 分けた理由                               |
-| ------ | ------------------------ | ---------------------------------------- |
-| A      | typecheck → lint → build | lint は型情報つきで tsc と同じ対象を読む |
-| B      | test → test:shell        | テストの層                               |
-| C      | lockfile → format:check  | 誰とも競合しない                         |
+| レーン | 工程（直列）                  | 分けた理由                               |
+| ------ | ----------------------------- | ---------------------------------------- |
+| A      | typecheck → lint → build      | lint は型情報つきで tsc と同じ対象を読む |
+| B      | test → test:shell             | テストの層                               |
+| C      | lockfile → format:check → dup | 誰とも競合しない                         |
 
 - 最初に Node のメジャー版を `.nvmrc` と比べ、違えば工程を起こす前に落ちる。
 - 手元ではゲート全体を、ほかの worktree の重い工程と同じ列に並ばせる（理由は `worktree.md`）。
 - 先に落ちた工程で打ち切らず、落ちた工程のログだけをまとめて出す。
 - 手元だけ lint と format:check に `--cache` を付ける。CI は全ファイルを見る（eslint のキャッシュは依存先の型の変化で無効にならないため）。
 - テストのワーカーは手元 4 本・CI は絞らない。
+- `dup` は字面の書き写しを落とす（jscpd。設定は `.jscpd.json`）。基準線のファイルは持たず、`origin/main` に既にある書き写しは通して、増えた分だけ落とす。落ちたら寄せる。理由があって残すなら `// jscpd:ignore-start` 〜 `// jscpd:ignore-end` で囲み、理由をコメントに書く。効き方は `tests/dup.shell.test.ts`、選んだ理由は [設計メモ](design-memo.md#字面の重複の検出)。
 - commit の前（`.husky/pre-commit`）は lint-staged（eslint の自動修正と prettier）だけ。
 
 ## 手で流す確認

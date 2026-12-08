@@ -30,6 +30,23 @@ export function stranger(): number {
   return p.pid;
 }
 
+/**
+ * 偽のブラウザ（自分＝テストのプロセスの子）。シェルを通さず Node を立て、`--` の後ろに引数を並べて
+ * `ps` の args に本物と同じ `--user-data-dir=…` を出す。プロファイルは `base` の下に、実際に付く名前で作る。
+ */
+export async function fakeBrowserIn(base: string, hash: string): Promise<number> {
+  const profile = join(base, "ms-playwright-mcp", `mcp-chromium-headless-shell-${hash}`);
+  const p = track(
+    spawn(process.execPath, ["-e", "setTimeout(() => {}, 30_000)", "--", "--headless", `--user-data-dir=${profile}`], {
+      stdio: "ignore",
+      env: childEnv(),
+    }),
+  );
+  await new Promise((resolve) => p.once("spawn", resolve));
+  if (p.pid === undefined) throw new Error("偽のブラウザが立たなかった");
+  return p.pid;
+}
+
 /** Stop のフックを、settings.json と同じ入口（run.sh）で1回流す。 */
 export function stopHook(input: unknown, env: Record<string, string>): string {
   const r = spawnSync(join(ROOT, ".claude", "hooks", "run.sh"), ["stop.ts"], {

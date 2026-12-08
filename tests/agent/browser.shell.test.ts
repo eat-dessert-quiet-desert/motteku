@@ -3,7 +3,7 @@
  * 偽のブラウザは、使っている設定で実際に付く名前（`mcp-chromium-headless-shell-<hash>`）のプロファイルで作る。
  * 照合の表は browser.test.ts。
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { CHILD_TIMEOUT_MS, childEnv } from "../../lib/testing/child-env.ts";
 import { isRunning, workspaceHash } from "../../scripts/lib/mcp-browser.ts";
 import { ROOT } from "./helpers.ts";
-import { expectStopHookSilent, killStarted, MINE, stopHook, stranger, track } from "./stop-helpers.ts";
+import { expectStopHookSilent, fakeBrowserIn, killStarted, MINE, stopHook, stranger } from "./stop-helpers.ts";
 
 const BASE = realpathSync(mkdtempSync(join(tmpdir(), "motteku-browser-")));
 const WORKSPACE = join(BASE, "workspace");
@@ -24,22 +24,7 @@ afterAll(() => {
   rmSync(BASE, { recursive: true, force: true });
 });
 
-/**
- * 偽のブラウザ（自分＝テストのプロセスの子）。シェルを通さず Node を立て、`--` の後ろに引数を並べて
- * `ps` の args に本物と同じ `--user-data-dir=…` を出す。
- */
-async function fakeBrowser(hash: string): Promise<number> {
-  const profile = join(BASE, "ms-playwright-mcp", `mcp-chromium-headless-shell-${hash}`);
-  const p = spawn(
-    process.execPath,
-    ["-e", "setTimeout(() => {}, 30_000)", "--", "--headless", `--user-data-dir=${profile}`],
-    { stdio: "ignore", env: childEnv() },
-  );
-  track(p);
-  await new Promise((resolve) => p.once("spawn", resolve));
-  if (p.pid === undefined) throw new Error("偽のブラウザが立たなかった");
-  return p.pid;
-}
+const fakeBrowser = (hash: string) => fakeBrowserIn(BASE, hash);
 
 function reap(args: string[], owner: number): string {
   const r = spawnSync(process.execPath, [join(ROOT, "scripts", "mcp-reap.ts"), ...args], {

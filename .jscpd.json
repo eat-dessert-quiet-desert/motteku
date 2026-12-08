@@ -1,0 +1,10 @@
+{
+  "path": ["."],
+  "format": ["typescript", "tsx", "javascript", "bash", "css"],
+  "crossFormats": "js-ts",
+  "ignorePattern": ["(?ms)^import\\b.*?;$"],
+  "baselineFromRef": "origin/main",
+  "failOnNewClones": 0,
+  "failOnEmpty": true,
+  "reporters": ["console"]
+}

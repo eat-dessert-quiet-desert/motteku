@@ -2,9 +2,7 @@
  * PR 前に押す項目を見せるフック（.claude/hooks/checks/verify-before-pr.ts。警告の段）を、一時リポジトリで回す。
  * このリポジトリ自身の差分には当てない（ブランチの中身で結果が変わるため）。
  */
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WARNINGS } from "../../.claude/hooks/checks/index.ts";
@@ -17,29 +15,18 @@ import {
   TEMPLATE,
   verifyBeforePrCheck,
 } from "../../.claude/hooks/checks/verify-before-pr.ts";
-import { CHILD_TIMEOUT_MS, childEnv } from "../../lib/testing/child-env.ts";
+import { tempRepo } from "../../lib/testing/temp-repo.ts";
 import { hookOutput, read, runHook } from "./helpers.ts";
 
-const REPO = realpathSync(mkdtempSync(join(tmpdir(), "motteku-verify-pr-")));
-afterAll(() => rmSync(REPO, { recursive: true, force: true }));
-
-function git(...args: string[]): string {
-  return execFileSync("git", ["-C", REPO, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
-    env: childEnv(),
-    encoding: "utf8",
-    timeout: CHILD_TIMEOUT_MS,
-  }).trim();
-}
-
-function put(rel: string, text: string): void {
-  mkdirSync(join(REPO, rel, ".."), { recursive: true });
-  writeFileSync(join(REPO, rel), text);
-}
+const repo = tempRepo("motteku-verify-pr-");
+const REPO = repo.dir;
+const git = (...args: string[]) => repo.git(...args);
+const put = (rel: string, text: string) => repo.put(rel, text);
+afterAll(() => repo.remove());
 
 const ITEM = "- [ ] 送るところまで押した";
 
 beforeAll(() => {
-  execFileSync("git", ["init", "-q", "-b", "main", REPO], { env: childEnv(), timeout: CHILD_TIMEOUT_MS });
   put(TEMPLATE, `## 何を直したか\n\n${SECTION}\n\n${ITEM}\n\n押した操作: <!-- 1行 -->\n\n## 次の節\n\n別の話\n`);
   put("app/page.tsx", "export const a = 1;\n");
   git("add", ".");
