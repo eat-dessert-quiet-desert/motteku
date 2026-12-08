@@ -94,3 +94,24 @@ a {
 .quantity-input::-webkit-outer-spin-button {
   appearance: none;
 }
+
+.sheet-layout {
+  display: grid;
+  width: 100%;
+  max-width: var(--container-md);
+  margin-inline: auto;
+  gap: 2rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 48rem) {
+  .sheet-overview {
+    max-width: 60rem;
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.6fr);
+  }
+
+  .sheet-overview > :first-child {
+    grid-column: 1 / -1;
+  }
+}

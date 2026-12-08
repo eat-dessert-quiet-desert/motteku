@@ -23,7 +23,11 @@ export function judgeAccountId(value: string | undefined): string | null {
 }
 
 function main(): void {
-  const problem = judgeAccountId(process.env.CLOUDFLARE_ACCOUNT_ID);
+  const problem =
+    judgeAccountId(process.env.CLOUDFLARE_ACCOUNT_ID) ??
+    (process.env.TURNSTILE_SITE_KEY?.trim()
+      ? null
+      : "TURNSTILE_SITE_KEY が無い。本番のウィジェットの公開サイトキーを .env に設定する");
   if (problem !== null) {
     console.error(`deploy: ${problem}`);
     process.exit(1);

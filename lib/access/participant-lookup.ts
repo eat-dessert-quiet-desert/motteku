@@ -4,13 +4,13 @@
  */
 import type { Db } from "../db/client.ts";
 import { hashLinkToken, LINK_TOKEN_PATTERN } from "./link-token.ts";
-import { participantByKeyHash, sheetIdByParticipantToken, type ParticipantRow } from "./queries.ts";
+import { participantByKeyHash, participantSheetByToken, type ParticipantRow } from "./queries.ts";
 
 export type { ParticipantRow } from "./queries.ts";
 
-export async function findSheetIdByParticipantToken(db: Db, token: string): Promise<string | null> {
+export async function findSheetByParticipantToken(db: Db, token: string) {
   if (!LINK_TOKEN_PATTERN.test(token)) return null;
-  return sheetIdByParticipantToken(db, token);
+  return participantSheetByToken(db, token);
 }
 
 /** `key` はその参加者のブラウザだけが持つ値。DB にはハッシュしか無いので、ハッシュにして引く。 */

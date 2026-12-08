@@ -296,8 +296,8 @@ describe("単行の取得", () => {
     expect(keys.get("claims")).toEqual(expect.arrayContaining([["itemId", "participantId"]]));
     expect(keys.get("items")).toEqual([["id"]]);
     const found = fetches.map((f) => `${f.rel}#${f.fn}`);
-    expect(found).toContain("lib/sheets/queries.ts#organizerView");
-    expect(found).toContain("lib/access/queries.ts#sheetIdByOrganizerTokenHash");
+    expect(found).toContain("lib/access/queries.ts#participantSheetByToken");
+    expect(found).toContain("lib/access/queries.ts#organizerSheetByHash");
   });
 
   it("走査が空振りしていない: 1行に決まらない取得を、取り方の形ごとに落とす", () => {

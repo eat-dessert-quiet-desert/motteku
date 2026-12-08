@@ -20,10 +20,20 @@ Cloudflare のアカウント・D1 の作成・デプロイは運営者（人）
 2. 本番の D1 を作る: `pnpm exec cf d1 create --name motteku`。出てきた id を `.env` の `PRODUCTION_D1_ID` に書く。
 3. マイグレーションを当てる: `pnpm db:migrate:prod`。`.env` の `PRODUCTION_D1_ID` を宛先にして、未適用のものを出し、`cf` の確認に答えると当てる。最後に未適用が残っていないことまで確かめる。
    - 未適用のうち `lib/db/migration-ledger.ts` の `BREAKING_MIGRATIONS` に載っているものがあれば、出し方を見せて止まる。`contract` は宣言を消した版がもう本番に出ていることを、`maintenance` は人の少ない時間であることを確かめ、`pnpm db:migrate:prod --breaking-ok` で当てて、続けてすぐ 4 へ進む。
-4. デプロイする: `pnpm run deploy`。アカウント ID が無い・D1 の id が無いと、出る前に止まる。
+4. デプロイする: `pnpm run deploy`。アカウント ID・D1 の id・Turnstile のサイトキーが無いと、出る前に止まる。
 5. 下の「本番で確かめること」を流し、結果を issue に書く。
 
 2回目からは 3 → 4。マイグレーションはデプロイの前に当てる（旧いコードと新しいスキーマが同時に動く間の扱いは `docs/db.md`「段に割る」）。本番へ seed は流さない。
+
+## 作成時の認証と書き込みの制限
+
+デプロイ前に、運営者が Cloudflare Turnstile の Managed ウィジェットを作り、実際に表を作れるホスト名を登録する。サイトキーを手元の `.env` の `TURNSTILE_SITE_KEY` に、秘密鍵を対象 Worker の secret `TURNSTILE_SECRET` に設定する。初回は Worker 作成時にも同じ秘密鍵を設定する。サイトキーと秘密鍵が揃い、送信元ホスト名・用途・認証成功が一致してはじめて本番で作成できる。手元は外部の認証サービスを呼ばない。デプロイ後は本番の検証用の表を1つ作り、幹事用リンクへ進むことを確かめる。
+
+Workers のレート制限は同じ送信元・拠点につき、表の作成が毎分5回、品目の編集と回答を合わせて毎分60回、CSP 報告が毎分20回。会場の共有回線では枠を共有する。名前空間 2101〜2103 は、このアカウントの他の Worker の制限と重ならない番号を割り当てる。D1 は全体で表2,000件、表ごとに参加者200人を上限とする。既存の表と参加者は上限到達後も編集・回答できる。[Workers のレート制限](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+
+保持期間は表の最後の品目変更・回答から180日。閲覧は期限を延ばさない。既存の表には移行時から180日の猶予を設ける。毎時17分（UTC）に期限の古い表から10件ずつ削除する。品目・参加者・回答も外部キーで削除される。運営者は Worker の Cron Triggers で実行結果を確認できる。
+
+不適切な内容を集める専用フォームは設けない。幹事は幹事用リンクから品目を削除し、参加者はリンクの再共有を控える。公開 issue には表の URL、参加者の名前、投稿の内容を書かない。
 
 ## 本番で確かめること
 
@@ -67,7 +77,7 @@ Workers Free の HTTP リクエストは CPU 10 ms が上限。実行環境に�
 
 ### 本番の秘密
 
-- いまは secret が1つも無い。足すときは `cf workers secrets update`（ask）で入れる。Cloudflare は入れた値を API でもダッシュボードでも返さない（`cf workers secrets get` が返すのは名前と種類だけ）ので、本番の値をエージェントが読む口は無い。
+- Turnstile の秘密鍵は対象 Worker の secret に置く。更新時は `cf workers secrets update`（ask）で入れる。Cloudflare は入れた値を API でもダッシュボードでも返さない（`cf workers secrets get` が返すのは名前と種類だけ）ので、本番の値をエージェントが読む口は無い。
 - 手元の秘密のファイル（`.env*`・`.dev.vars*`）は `settings.json` の `Read` の deny とフック（`.claude/hooks/checks/secret-files.ts`）で読めない。
 
 ### 環境の名前

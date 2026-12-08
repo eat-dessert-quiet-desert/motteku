@@ -42,11 +42,11 @@
 
 `main` 向けの PR とマージキューで、必須チェック `quality-gate` が全工程を回す。手元で同じ工程を確かめたいときは `pnpm gate` を実行する。
 
-| レーン | 工程（直列）                  | 分けた理由                               |
-| ------ | ----------------------------- | ---------------------------------------- |
-| A      | typecheck → lint → build      | lint は型情報つきで tsc と同じ対象を読む |
-| B      | test → test:shell             | テストの層                               |
-| C      | lockfile → format:check → dup | 誰とも競合しない                         |
+| レーン | 工程（直列）                          | 分けた理由                               |
+| ------ | ------------------------------------- | ---------------------------------------- |
+| A      | typecheck → lint → build → sheet-flow | lint は型情報つきで tsc と同じ対象を読む |
+| B      | test → test:shell                     | テストの層                               |
+| C      | lockfile → format:check → dup         | 誰とも競合しない                         |
 
 - 最初に Node のメジャー版を `.nvmrc` と比べ、違えば工程を起こす前に落ちる。
 - 手元ではゲート全体を、ほかの worktree の重い工程と同じ列に並ばせる（理由は `worktree.md`）。
@@ -67,3 +67,7 @@
 - **lint-staged は `--no-stash` で回す。** 既定では退避を `git stash` に積むが、stash は全 worktree で共有している（別の場所の pop が他人の退避を当てる）。代わりに、一部だけ stage したファイルは整形の結果ごと stage される。
 - **shell の層はゲートで毎回全部回す。** 本数が少なく短時間で終わる。
 - **型の生成（`pnpm typegen`）は、型情報を読む工程が毎回自分で流す。** 生成物（`lib/eslint/generated-types.ts` の一覧）は gitignore 済みで、無いまま lint を流すと Workers の束縛を読む箇所が no-unsafe-\* で数十件落ちる。`pnpm typecheck` と `pnpm lint` は先に生成するので、単独で流しても順番に依らず、束縛や画面のファイルを変えた後も古い型を読まない（1回 1〜2秒）。`pnpm lint` を通らない lint-staged とエディタの分は worktree の用意で作り、eslint を直に呼んで生成物が無ければ `eslint.config.mjs` が足りないファイルを出す。
+
+## 表の画面の表示速度
+
+`pnpm build` の後に `pnpm vitals` で、使い捨ての表を幹事・参加の順に測る。390×844 の Chromium で CPU を4倍に減速し、各画面を新しいコンテキストで9回開く。幹事は編集を開き、参加者は引き受ける数を増やす。外部通信を遮断し、LCP・CLS・INP の取得件数、p75、範囲を表示する。回線の遅延は加えない。実端末での利用状況はこの測定の対象外。

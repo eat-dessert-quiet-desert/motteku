@@ -122,14 +122,19 @@ export async function setRequired(
 ): Promise<boolean> {
   const { itemId, revision, required } = input;
   assertPositiveInt("required", required);
-  const claimedTotal = db
-    .select({ total: sql`coalesce(sum(${claims.quantity}), 0)` })
-    .from(claims)
-    .where(eq(claims.itemId, items.id));
   return saveIfUnchanged(db, {
     table: items,
-    where: and(eq(items.id, itemId), sql`${required} >= (${claimedTotal})`),
+    id: itemId,
+    additionalWhere: sql`${required} >= (${claimedForItem(db)})`,
     revision,
     set: { required },
   });
+}
+
+/** 更新対象の品目を参照する相関サブクエリ。 */
+export function claimedForItem(db: Db) {
+  return db
+    .select({ total: sql`coalesce(sum(${claims.quantity}), 0)` })
+    .from(claims)
+    .where(eq(claims.itemId, items.id));
 }

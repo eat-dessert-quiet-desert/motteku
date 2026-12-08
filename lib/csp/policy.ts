@@ -55,10 +55,19 @@ export function newNonce(): string {
  * 報告は `report-uri` だけにする。`report-to` を足すと Chrome は `report-uri` を使わず、Reporting API は送信を溜めて
  * 遅らせるので、届かないのを「違反ゼロ」と読み違える。
  */
-export function contentSecurityPolicy({ nonce, dev }: { nonce: string; dev: boolean }): string {
+export function contentSecurityPolicy({
+  nonce,
+  dev,
+  creation = false,
+}: {
+  nonce: string;
+  dev: boolean;
+  creation?: boolean;
+}): string {
   const parts = Object.entries(DIRECTIVES)
     .filter(([name]) => ENFORCED || name !== "frame-ancestors")
     .map(([name, values]) => {
+      if (creation && name === "frame-src") return "frame-src https://challenges.cloudflare.com";
       const extra = name === "script-src" ? [`'nonce-${nonce}'`, ...(dev ? ["'unsafe-eval'"] : [])] : [];
       return [name, ...values, ...extra].join(" ");
     });

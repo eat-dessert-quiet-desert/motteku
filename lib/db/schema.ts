@@ -8,15 +8,19 @@ import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-o
 import { parentId, primaryId, revision, timestamps } from "./columns.ts";
 
 /** 持ち寄り表。リンクの値は lib/access/link-token.ts で作る。 */
-export const sheets = sqliteTable("sheets", {
-  id: primaryId(),
-  title: text("title").notNull(),
-  /** 幹事用リンクの値の SHA-256。値そのものは持たない（DB が漏れても幹事として操作できないように）。 */
-  organizerTokenHash: text("organizer_token_hash").notNull().unique(),
-  /** 参加用リンクの値。表を引く鍵なので値のまま持つ（漏れても見えるのは参加用リンクと同じ範囲）。 */
-  participantToken: text("participant_token").notNull().unique(),
-  ...timestamps(),
-});
+export const sheets = sqliteTable(
+  "sheets",
+  {
+    id: primaryId(),
+    title: text("title").notNull(),
+    /** 幹事用リンクの値の SHA-256。値そのものは持たない（DB が漏れても幹事として操作できないように）。 */
+    organizerTokenHash: text("organizer_token_hash").notNull().unique(),
+    /** 参加用リンクの値。表を引く鍵なので値のまま持つ（漏れても見えるのは参加用リンクと同じ範囲）。 */
+    participantToken: text("participant_token").notNull().unique(),
+    ...timestamps(),
+  },
+  (t) => [index("sheets_updated_at").on(t.updatedAt)],
+);
 
 /** 品目と必要数。幹事が直し、参加者がそれを見て引き受けるので、版を持つ（UPDATE は lib/db/revision.ts の saveIfUnchanged だけ）。 */
 export const items = sqliteTable(

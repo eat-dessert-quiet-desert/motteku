@@ -6,16 +6,21 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { participants, sheets } from "../db/schema.ts";
 
-/** 幹事用リンクの値のハッシュから表の id を引く。無ければ null。 */
-export async function sheetIdByOrganizerTokenHash(db: Db, hash: string): Promise<string | null> {
-  const [row] = await db.select({ id: sheets.id }).from(sheets).where(eq(sheets.organizerTokenHash, hash));
-  return row?.id ?? null;
+/** 幹事と参加者には、それぞれの画面が使う列だけを返す。 */
+export async function organizerSheetByHash(db: Db, hash: string) {
+  const [row] = await db
+    .select({ id: sheets.id, title: sheets.title, participantToken: sheets.participantToken })
+    .from(sheets)
+    .where(eq(sheets.organizerTokenHash, hash));
+  return row ?? null;
 }
 
-/** 参加用リンクの値から表の id を引く。無ければ null。 */
-export async function sheetIdByParticipantToken(db: Db, token: string): Promise<string | null> {
-  const [row] = await db.select({ id: sheets.id }).from(sheets).where(eq(sheets.participantToken, token));
-  return row?.id ?? null;
+export async function participantSheetByToken(db: Db, token: string) {
+  const [row] = await db
+    .select({ id: sheets.id, title: sheets.title })
+    .from(sheets)
+    .where(eq(sheets.participantToken, token));
+  return row ?? null;
 }
 
 export interface ParticipantRow {

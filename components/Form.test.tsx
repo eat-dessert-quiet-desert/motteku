@@ -53,6 +53,18 @@ describe("Form と SubmitButton", () => {
     expect(document.querySelector("[role=alert]")).toBeNull();
   });
 
+  it("同じ失敗を繰り返しても通知は送信元のフォームに1件だけ残る", async () => {
+    const action = vi.fn(() => Promise.resolve(failure("数量を確認")));
+    const c = await render(ui(action));
+    await userEvent.fill(field(c), "持ち寄り");
+    for (let count = 1; count <= 6; count++) {
+      await userEvent.click(button(c));
+      await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(count));
+    }
+    expect(c.querySelectorAll("[role=alert]")).toHaveLength(1);
+    expect(button(c).form?.querySelector("[role=alert]")?.textContent).toContain("数量を確認");
+  });
+
   it("送信が reject してもフォームは消えず、失敗の結果になって入力が残る", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const c = await render(ui(() => Promise.reject(new TypeError("Failed to fetch"))));

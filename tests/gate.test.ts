@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readSource, REPO_ROOT } from "../lib/testing/sources.ts";
 
 /** ゲートが回す工程。CI と手元で同じ。足すときは scripts/gate.sh とここを一緒に直す。 */
-const STEPS = ["typecheck", "lint", "build", "test", "test:shell", "lockfile", "format:check", "dup"];
+const STEPS = ["typecheck", "lint", "build", "sheet-flow", "test", "test:shell", "lockfile", "format:check", "dup"];
 
 const commandLines = (rel: string) =>
   readSource(rel)
@@ -18,7 +18,7 @@ describe("品質ゲートの入口", () => {
   const gate = readSource("scripts/gate.sh");
 
   it("gate.sh が決めた工程を全部回す", () => {
-    expect([...gate.matchAll(/^\s*step (\S+) /gm)].map((m) => m[1])).toEqual(STEPS);
+    expect([...gate.matchAll(/^\s*(?:if )?step (\S+) /gm)].map((m) => m[1])).toEqual(STEPS);
   });
 
   it("gate.sh は工程を回す部品を読み、自前の step を持たない", () => {

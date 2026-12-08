@@ -9,14 +9,14 @@
  */
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { LOCAL_D1_ID } from "../../cloudflare.config.ts";
-import { findSheetIdByOrganizerToken } from "../../lib/access/sheet-lookup.ts";
+import { findSheetByOrganizerToken } from "../../lib/access/sheet-lookup.ts";
 import { recordCspViolations } from "../../lib/csp/store.ts";
 import { setClaim, setRequired } from "../../lib/db/claims.ts";
 import { connect, type Db } from "../../lib/db/client.ts";
 import { organizerPath, participantPath } from "../../lib/href.ts";
 import { insertSheet } from "../../lib/sheets/create.ts";
 import { insertParticipant } from "../../lib/sheets/join.ts";
-import { organizerView, type OrganizerView } from "../../lib/sheets/queries.ts";
+import { itemRows, type OrganizerView } from "../../lib/sheets/queries.ts";
 import type { SheetInput } from "../../lib/sheets/input.ts";
 import { REPO_ROOT, sourceFiles } from "../../lib/testing/sources.ts";
 
@@ -33,21 +33,21 @@ type Item = OrganizerView["items"][number];
 
 async function createSheet(db: Db, input: SheetInput) {
   const { organizerToken } = await insertSheet(db, input);
-  const sheetId = await findSheetIdByOrganizerToken(db, organizerToken);
-  const view = sheetId === null ? null : await organizerView(db, sheetId);
-  if (sheetId === null || view === null) throw new Error(`作った表が読めない: ${input.title}`);
-  const reload = async (): Promise<readonly Item[]> => (await organizerView(db, sheetId))?.items ?? [];
+  const sheet = await findSheetByOrganizerToken(db, organizerToken);
+  if (sheet === null) throw new Error(`作った表が読めない: ${input.title}`);
+  const sheetId = sheet.id;
+  const reload = (): Promise<readonly Item[]> => itemRows(db, sheetId, null);
   const join = async (displayName: string) => {
     const joined = await insertParticipant(db, { sheetId, displayName });
     if (joined === null) throw new Error(`参加者を作れない: ${displayName}`);
     return joined.id;
   };
   const seeded: SeededSheet = {
-    title: view.title,
+    title: sheet.title,
     organizerPath: organizerPath(organizerToken),
-    participantPath: participantPath(view.participantToken),
+    participantPath: participantPath(sheet.participantToken),
   };
-  return { items: view.items, reload, join, seeded };
+  return { items: await reload(), reload, join, seeded };
 }
 
 function itemNamed(items: readonly Item[], name: string): Item {

@@ -1,30 +1,33 @@
 /**
- * トーストの一覧（アプリ全体で1つ）。`Form` が結果を積み、`Toaster` が `useSyncExternalStore` で読む。
+ * 最新のトースト（アプリ全体で1件）。`Form` が結果を渡し、`Toaster` が `useSyncExternalStore` で読む。
  * 知らせる口はここだけにする（仕様 ui-parts の UI5。ボタンの横にも出すと二重になる）。
  */
 
 export interface Toast {
   readonly id: number;
+  /** 失敗を表示するフォーム。成功はページ共通の器へ渡す。 */
+  readonly owner: symbol | null;
   readonly ok: boolean;
   readonly message: string;
 }
 
-let toasts: readonly Toast[] = [];
+let current: Toast | null = null;
 let nextId = 1;
 const listeners = new Set<() => void>();
 
-function emit(next: readonly Toast[]): void {
-  toasts = next;
+function emit(next: Toast | null): void {
+  current = next;
   for (const l of listeners) l();
 }
 
-export function showToast(result: { ok: boolean; message: string }): void {
-  if (!result.message) return;
-  emit([...toasts, { id: nextId++, ok: result.ok, message: result.message }]);
+export function showToast(result: { ok: boolean; message: string }, owner: symbol): void {
+  emit(
+    result.message ? { id: nextId++, ok: result.ok, message: result.message, owner: result.ok ? null : owner } : null,
+  );
 }
 
 export function dismissToast(id: number): void {
-  emit(toasts.filter((t) => t.id !== id));
+  if (current?.id === id) emit(null);
 }
 
 export function subscribeToasts(listener: () => void): () => void {
@@ -32,8 +35,7 @@ export function subscribeToasts(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export const toastSnapshot = (): readonly Toast[] => toasts;
+export const toastSnapshot = (): Toast | null => current;
 
-const EMPTY: readonly Toast[] = [];
 /** サーバー描画では常に空。 */
-export const serverToastSnapshot = (): readonly Toast[] => EMPTY;
+export const serverToastSnapshot = (): null => null;

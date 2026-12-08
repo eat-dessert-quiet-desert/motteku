@@ -5,7 +5,7 @@
  *   そのルートの下にパスに値が入るページ（動的な区画）を置かない。ルートレイアウトが別なので、表のページへの遷移は
  *   文書の読み込み直しになり、ビーコンが表のページの URL を見ない
  * - ページは2つのルート（`(site)`・`(sheets)`）のどちらかに置く。外に置くと、どちらの外枠にも入らない
- * - `metadata`・`generateMetadata` を書けるのは2つのルートレイアウトだけ。表のページが書くと、表題が LINE などの
+ * - `metadata`・`generateMetadata` はルートレイアウトと、幹事・参加の目的だけを返す静的レイアウトに限る。表のページが書くと、表題が LINE などの
  *   プレビューとトークの履歴に残る（lib/copy/site.ts）
  */
 import ts from "typescript";
@@ -14,6 +14,10 @@ import { lineOf, sourceTexts } from "../lib/testing/sources.ts";
 
 const SITE_LAYOUT = "app/(site)/layout.tsx";
 const ROOT_LAYOUTS: ReadonlySet<string> = new Set([SITE_LAYOUT, "app/(sheets)/layout.tsx"]);
+const SCREEN_LAYOUTS = new Map([
+  ["app/(sheets)/o/layout.tsx", 'export const metadata = screenMetadata("organize");'],
+  ["app/(sheets)/s/layout.tsx", 'export const metadata = screenMetadata("participate");'],
+]);
 const BEACON_MODULE = /\/components\/AnalyticsBeacon\.tsx$/;
 
 type Source = { rel: string; text: string };
@@ -43,10 +47,16 @@ export function metadataOffenders(files: readonly Source[]): string[] {
     .filter((file) => !ROOT_LAYOUTS.has(file.rel))
     .flatMap((file) => {
       const out: string[] = [];
-      for (const s of parse(file).statements) {
+      const statements = parse(file).statements;
+      const screenLayout = SCREEN_LAYOUTS.get(file.rel);
+      const importsScreenMetadata = statements.some(
+        (s) =>
+          ts.isImportDeclaration(s) && s.getText() === 'import { screenMetadata } from "../../../lib/copy/site.ts";',
+      );
+      for (const s of statements) {
         const exported =
           ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-        if (!exported) continue;
+        if (!exported || (importsScreenMetadata && s.getText() === screenLayout)) continue;
         const names = ts.isFunctionDeclaration(s)
           ? [s.name?.text]
           : ts.isVariableStatement(s)
@@ -90,6 +100,14 @@ describe("共有のプレビューとアクセス解析", () => {
     expect(metadataOffenders([{ rel: "app/(sheets)/o/[token]/page.tsx", text: meta }])).toHaveLength(2);
     expect(metadataOffenders([{ rel: "app/(sheets)/layout.tsx", text: meta }])).toEqual([]);
 
+    for (const [rel, declaration] of SCREEN_LAYOUTS) {
+      const imported = 'import { screenMetadata } from "../../../lib/copy/site.ts";\n';
+      expect(metadataOffenders([{ rel, text: imported + declaration }])).toEqual([]);
+      expect(metadataOffenders([{ rel, text: declaration }])).toHaveLength(1);
+      expect(
+        metadataOffenders([{ rel, text: imported + "export const metadata = { title: sheet.title };" }]),
+      ).toHaveLength(1);
+    }
     expect(
       placementOffenders(["app/(site)/o/[token]/page.tsx", "app/x/page.tsx", "app/(sheets)/s/[t]/page.tsx"]),
     ).toEqual([

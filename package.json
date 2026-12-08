@@ -50,7 +50,8 @@
     "typescript-eslint": "8.74.0",
     "unbash": "6.0.5",
     "vite": "8.4.1",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "web-vitals": "^6.2.3"
   },
   "type": "module",
   "scripts": {
@@ -66,6 +67,7 @@
     "format:check": "bash scripts/with-lock.sh prettier --check .",
     "test": "vitest run",
     "test:shell": "VITEST_SHELL=1 vitest run --project shell",
+    "vitals": "node scripts/check-sheet-flow.ts --vitals",
     "test:db": "vitest run --project db",
     "test:browser": "vitest run --project browser",
     "db:generate": "drizzle-kit generate",
