@@ -53,7 +53,9 @@
       "Bash(cf deploy *)",
       "Bash(wrangler deploy *)",
       "Bash(wrangler secret *)",
-      "Bash(cf workers secrets *)"
+      "Bash(cf workers secrets *)",
+      "Bash(pnpm db:migrate:prod *)",
+      "Bash(pnpm run db:migrate:prod *)"
     ]
   },
   "hooks": {
