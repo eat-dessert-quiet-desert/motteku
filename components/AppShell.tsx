@@ -9,15 +9,29 @@ import type { ReactNode } from "react";
 import { EnvBadge } from "./EnvBadge.tsx";
 import { Toaster } from "./Toaster.tsx";
 
-export function AppShell({ envName, after, children }: { envName: string; after?: ReactNode; children: ReactNode }) {
+export function AppShell({
+  envName,
+  after,
+  children,
+  document = true,
+}: {
+  envName: string;
+  after?: ReactNode;
+  children: ReactNode;
+  document?: boolean;
+}) {
+  const contents = (
+    <>
+      {envName !== "production" && <EnvBadge name={envName} />}
+      <main className="min-h-dvh px-4 pb-24 pt-8">{children}</main>
+      <Toaster />
+      {after}
+    </>
+  );
+  if (!document) return contents;
   return (
     <html lang="ja">
-      <body>
-        {envName !== "production" && <EnvBadge name={envName} />}
-        <main className="min-h-dvh px-4 pb-24 pt-8">{children}</main>
-        <Toaster />
-        {after}
-      </body>
+      <body>{contents}</body>
     </html>
   );
 }

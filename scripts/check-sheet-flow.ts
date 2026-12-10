@@ -13,17 +13,26 @@ import { LOCALE_CONTEXT, LOCALE_LAUNCH } from "./lib/browser-locale.ts";
 
 async function checkTitle(page: Page, title: string) {
   const response = await page.request.get(page.url());
-  const meta = await page.evaluate(
-    (html) => {
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      return [
-        doc.title,
-        doc.querySelector('meta[property="og:title"]')?.getAttribute("content"),
-        doc.querySelector('meta[name="twitter:title"]')?.getAttribute("content"),
-      ];
-    },
-    await response.text(),
-  );
+  assert.match(response.headers()["cache-control"] ?? "", /no-store/);
+  const html = await response.text();
+  assert.ok(html.includes('id="screen-data"'), "通常の画面は Worker が返したデータで表示する");
+  const nonce = /'nonce-([^']+)'/.exec(
+    response.headers()["content-security-policy-report-only"] ?? response.headers()["content-security-policy"] ?? "",
+  )?.[1];
+  assert.ok(nonce && html.includes('nonce="' + nonce + '"'));
+  assert.ok(!html.includes("<見本>"), "入力した表題は HTML として展開しない");
+  if (title !== "持ち寄り表を作る") {
+    assert.equal(response.headers()["x-robots-tag"], "noindex, nofollow");
+    assert.ok(!html.includes("cloudflareinsights.com/beacon"));
+  }
+  const meta = await page.evaluate((html) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return [
+      doc.title,
+      doc.querySelector('meta[property="og:title"]')?.getAttribute("content"),
+      doc.querySelector('meta[name="twitter:title"]')?.getAttribute("content"),
+    ];
+  }, html);
   assert.deepEqual(meta, [title + " | motteku", "motteku", "motteku"]);
 }
 
@@ -44,7 +53,7 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   await checkMissing(o, origin);
   await o.getByRole("link", { name: "持ち寄り表を作る" }).click();
   await checkTitle(o, "持ち寄り表を作る");
-  await o.getByLabel("表題（必須）").fill("検証用の表");
+  await o.getByLabel("表題（必須）").fill("検証用の表 <見本>");
   await o.getByRole("textbox", { name: "品目1", exact: true }).fill("紙皿");
   await o.getByRole("button", { name: "作る", exact: true }).click();
   await o.getByRole("button", { name: "参加用リンクをコピー" }).click();
@@ -52,9 +61,18 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   const link = await o.evaluate(() => navigator.clipboard.readText());
   assert.equal(new URL(link).origin, origin);
   await checkTitle(o, "幹事用の表");
+  await o.getByRole("heading", { name: "検証用の表 <見本>" }).waitFor();
   const p = await participant.newPage();
   await p.goto(link);
   await checkTitle(p, "引き受ける品目");
+  const source = await p.request.get(link);
+  const organizerToken = new URL(o.url()).pathname.split("/").at(-1);
+  assert.ok(organizerToken && !(await source.text()).includes(organizerToken));
+  const otherOrigin = await p.request.post(link, {
+    headers: { origin: "https://example.com", "x-sheet-form": "1" },
+    form: {},
+  });
+  assert.equal(otherOrigin.status(), 403);
   await p.getByLabel("表示名（必須）").fill("参加の見本");
   await p.getByRole("button", { name: /引き受ける数を増やす/ }).click();
   await p.getByRole("button", { name: "引き受ける", exact: true }).click();
@@ -92,7 +110,7 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   return { organizer: o.url(), participant: link };
 }
 
-async function run(state: string, vitals: boolean) {
+async function run(state: string, vitals: boolean, cpu: boolean) {
   const db = await startTestDb({ id: LOCAL_D1_ID, path: join(state, "v3") });
   await db.dispose();
   const server = await preview({
@@ -115,7 +133,25 @@ async function run(state: string, vitals: boolean) {
         permissions: ["clipboard-read", "clipboard-write"],
       });
       const participant = await browser.newContext({ ...LOCALE_CONTEXT, viewport });
+      if (cpu) {
+        const { observeWrites } = await import("./sheet-cpu.ts");
+        await observeWrites(organizer);
+        await observeWrites(participant);
+      }
       const links = await checkFlow(new URL(url).origin, organizer, participant);
+      const noScript = await browser.newContext({ ...LOCALE_CONTEXT, javaScriptEnabled: false });
+      try {
+        const page = await noScript.newPage();
+        await page.goto(links.organizer);
+        await page.getByRole("heading", { name: "検証用の表 <見本>" }).waitFor();
+        assert.equal(new URL(page.url()).searchParams.get("html"), "1");
+      } finally {
+        await noScript.close();
+      }
+      if (cpu) {
+        const { measureCpu } = await import("./sheet-cpu.ts");
+        await measureCpu(participant, links.organizer, links.participant);
+      }
       if (vitals) {
         const { measureSheets } = await import("./sheet-vitals.ts");
         await measureSheets(browser, links.organizer, links.participant);
@@ -128,10 +164,12 @@ async function run(state: string, vitals: boolean) {
   }
 }
 
-const { values } = cliArgs({ options: { vitals: { type: "boolean", default: false } } });
+const { values } = cliArgs({
+  options: { cpu: { type: "boolean", default: false }, vitals: { type: "boolean", default: false } },
+});
 const state = await mkdtemp(join(tmpdir(), "motteku-sheet-flow-"));
 try {
-  await run(state, values.vitals);
+  await run(state, values.vitals, values.cpu);
 } catch (error) {
   console.error(error instanceof Error ? error.message.replace(/\/[os]\/[^\s"'?#)]+/g, "/[表]") : "通しテストに失敗");
   process.exitCode = 1;

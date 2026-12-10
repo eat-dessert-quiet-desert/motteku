@@ -25,10 +25,13 @@ export interface ParticipantEntry {
 
 /** 参加者のページと引き受けの書き込みの入口。表が無ければ 404。誰として開いたかは、このブラウザが持つ値で決める。 */
 export async function openAsParticipant(token: string): Promise<ParticipantEntry> {
+  return (await lookupParticipant(token, await readParticipantKey())) ?? notFound();
+}
+
+export async function lookupParticipant(token: string, key: string | null): Promise<ParticipantEntry | null> {
   const d = db();
   const sheet = await findSheetByParticipantToken(d, token);
-  if (sheet === null) notFound();
+  if (sheet === null) return null;
   const { id: sheetId, title } = sheet;
-  const key = await readParticipantKey();
   return { sheetId, title, key, participant: key === null ? null : await findParticipantByKey(d, sheetId, key) };
 }

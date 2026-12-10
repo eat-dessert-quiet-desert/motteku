@@ -5,6 +5,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { FIXED_CSP, NOINDEX, SECURITY_HEADERS } from "./lib/csp/static-headers.ts";
 
 export default defineConfig({
+  environments: { client: { build: { rolldownOptions: { input: { screen: "app/screen.html" } } } } },
   plugins: [
     vinext(),
     {

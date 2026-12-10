@@ -7,6 +7,9 @@ import { db } from "../db/index.ts";
 import { itemRows, type OrganizerView } from "./queries.ts";
 
 export async function loadOrganizerPage(token: string): Promise<OrganizerView> {
-  const { id, title, participantToken } = await openAsOrganizer(token);
+  return organizerView(await openAsOrganizer(token));
+}
+
+export async function organizerView({ id, title, participantToken }: Awaited<ReturnType<typeof openAsOrganizer>>) {
   return { title, participantToken, items: await itemRows(db(), id, null) };
 }
