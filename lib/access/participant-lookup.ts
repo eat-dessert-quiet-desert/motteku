@@ -6,9 +6,13 @@ import type { Db } from "../db/client.ts";
 import { hashLinkToken, LINK_TOKEN_PATTERN } from "./link-token.ts";
 import { participantSheetByToken } from "./queries.ts";
 
-export async function findSheetByParticipantToken(db: Db, token: string, key: string | null) {
+export async function participantCredentials(token: string, key: string | null) {
   if (!LINK_TOKEN_PATTERN.test(token)) return null;
   const keyHash = key && LINK_TOKEN_PATTERN.test(key) ? await hashLinkToken(key) : null;
-  const entry = await participantSheetByToken(db, token, keyHash);
-  return entry && { ...entry, keyHash };
+  return { token, keyHash };
+}
+
+export async function findSheetByParticipantToken(db: Db, token: string, key: string | null) {
+  const credentials = await participantCredentials(token, key);
+  return credentials && participantSheetByToken(db, credentials.token, credentials.keyHash);
 }

@@ -27,17 +27,3 @@ export async function participantSheetByToken(db: Db, token: string, keyHash: st
     .where(eq(sheets.participantToken, token));
   return row ?? null;
 }
-
-export interface ParticipantRow {
-  readonly id: string;
-  readonly displayName: string;
-}
-
-/** 参加者の値のハッシュから、その表の参加者を引く。別の表の参加者・無い値は null。 */
-export async function participantByKeyHash(db: Db, sheetId: string, keyHash: string): Promise<ParticipantRow | null> {
-  const [row] = await db
-    .select({ id: participants.id, displayName: participants.displayName })
-    .from(participants)
-    .where(and(eq(participants.keyHash, keyHash), eq(participants.sheetId, sheetId)));
-  return row ?? null;
-}

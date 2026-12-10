@@ -3,8 +3,8 @@ import { env } from "cloudflare:workers";
 import { verifyCreationToken } from "../access/turnstile.ts";
 import { isCapacityViolation } from "../db/errors.ts";
 import { type ActionState, failure } from "../access/action-state.ts";
-import { findSheetByParticipantToken } from "../access/participant-lookup.ts";
-import { participantByKeyHash } from "../access/queries.ts";
+import { participantCredentials } from "../access/participant-lookup.ts";
+import { participantSheetByToken } from "../access/queries.ts";
 import {
   CLAIM_REJECTED,
   INVALID_INPUT,
@@ -56,31 +56,30 @@ export async function submitClaims(
 ): Promise<ActionState | { location: string } | null> {
   const input = readClaimForm(formData);
   if (input === null) return failure(INVALID_INPUT);
+  const credentials = await participantCredentials(input.token, key);
+  if (!credentials) return null;
+  const { token, keyHash } = credentials;
   const d = db();
-  const entry = await findSheetByParticipantToken(d, input.token, key);
-  if (!entry) return null;
-  const { sheetId, participant, keyHash } = entry;
-  if (!keyHash) return failure(RELOAD_REQUIRED);
   const changes = input.rows.filter((r) => r.quantity !== r.expectedMine);
-  const page = participantPath(input.token);
-  let owner = participant;
+  const joining = input.displayName !== "" && changes.length > 0 && changes.every((r) => r.expectedMine === 0);
   let written: boolean[] | null = null;
-  if (owner === null) {
-    if (!input.displayName || !changes.length || changes.some((r) => r.expectedMine !== 0))
-      return failure(INVALID_INPUT);
+  if (joining && keyHash) {
     try {
-      written = await joinWithClaims(d, { sheetId, keyHash, displayName: input.displayName, changes });
+      written = await joinWithClaims(d, { participantToken: token, keyHash, displayName: input.displayName, changes });
     } catch (error) {
       if (isCapacityViolation(error)) return failure(AT_CAPACITY);
       throw error;
     }
-    if (written === null) owner = await participantByKeyHash(d, sheetId, keyHash);
   }
   if (written === null) {
-    if (owner === null) return failure(NAME_TAKEN);
-    written = await saveClaims(d, { participantId: owner.id, changes });
+    // 初回送信の再送でも、同じ表の Cookie に結び付いた回答だけを直す。
+    const entry = await participantSheetByToken(d, token, keyHash);
+    if (!entry) return null;
+    if (!keyHash) return failure(RELOAD_REQUIRED);
+    if (!entry.participant) return failure(joining ? NAME_TAKEN : INVALID_INPUT);
+    written = await saveClaims(d, { participantId: entry.participant.id, changes });
   }
-  if (written.every(Boolean)) return { location: page };
+  if (written.every(Boolean)) return { location: participantPath(token) };
   return {
     ok: false,
     message: CLAIM_REJECTED,

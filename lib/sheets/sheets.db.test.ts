@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { hashLinkToken } from "../access/link-token.ts";
 import { findSheetByParticipantToken } from "../access/participant-lookup.ts";
-import { participantByKeyHash } from "../access/queries.ts";
 import { findSheetByOrganizerToken } from "../access/sheet-lookup.ts";
 import { saveClaims, setClaim } from "../db/claims.ts";
 import { participants } from "../db/schema.ts";
@@ -220,7 +219,7 @@ describe("参加用リンクで開いて引き受ける", () => {
   });
 
   it("初参加の部分成功を復元でき、別の鍵では同じ名前を取得できない", async () => {
-    const { sheetId, items } = await open("回復");
+    const { sheetId, participantToken, items } = await open("回復");
     const key = "R".repeat(22);
     const changes = items.map((r, i) => ({
       itemId: r.id,
@@ -228,21 +227,38 @@ describe("参加用リンクで開いて引き受ける", () => {
       expectedMine: 0,
       quantity: i === 0 ? 1 : 9,
     }));
-    const input = { sheetId, keyHash: await hashLinkToken(key), displayName: "参加者", changes };
+    const input = { participantToken, keyHash: await hashLinkToken(key), displayName: "参加者", changes };
     expect(await joinWithClaims(t.db, input)).toEqual([true, false]);
-    const joined = await participantByKeyHash(t.db, sheetId, input.keyHash);
+    const joined = (await findSheetByParticipantToken(t.db, participantToken, key))?.participant;
     expect((await itemRows(t.db, sheetId, joined?.id ?? null)).map((i) => i.mine)).toEqual([1, 0]);
     expect(await joinWithClaims(t.db, { ...input, keyHash: await hashLinkToken("S".repeat(22)) })).toBeNull();
-    expect(await participantByKeyHash(t.db, sheetId, await hashLinkToken("S".repeat(22)))).toBeNull();
+    expect((await findSheetByParticipantToken(t.db, participantToken, "S".repeat(22)))?.participant).toBeNull();
+  });
+
+  it("初回回答は参加用リンクと同じ表の品目だけに保存する", async () => {
+    const sheet = await open("回答する表");
+    const other = await open("別の表");
+    const [item] = other.items;
+    if (!item) throw new Error("品目が足りない");
+    const key = "U".repeat(22);
+    const input = {
+      displayName: "参加者",
+      keyHash: await hashLinkToken(key),
+      changes: [{ itemId: item.id, itemRevision: item.revision, expectedMine: 0, quantity: 1 }],
+    };
+    expect(await joinWithClaims(t.db, { ...input, participantToken: sheet.organizerToken })).toBeNull();
+    expect(await joinWithClaims(t.db, { ...input, participantToken: sheet.participantToken })).toEqual([false]);
+    expect((await findSheetByParticipantToken(t.db, sheet.participantToken, key))?.participant).toBeNull();
+    expect((await itemRows(t.db, other.sheetId, null)).map((r) => r.claimed)).toEqual([0, 0]);
   });
 
   it("初参加で全件競合、または DB 例外なら表示名を解放する", async () => {
-    const { sheetId, items } = await open("原子性");
+    const { sheetId, participantToken, items } = await open("原子性");
     const key = "T".repeat(22);
     const changes = items.map((r) => ({ itemId: r.id, itemRevision: r.revision, expectedMine: 0, quantity: 99 }));
-    const input = { sheetId, keyHash: await hashLinkToken(key), displayName: "参加者", changes };
+    const input = { participantToken, keyHash: await hashLinkToken(key), displayName: "参加者", changes };
     expect(await joinWithClaims(t.db, input)).toEqual([false, false]);
-    expect(await participantByKeyHash(t.db, sheetId, input.keyHash)).toBeNull();
+    expect((await findSheetByParticipantToken(t.db, participantToken, key))?.participant).toBeNull();
     await t.d1
       .prepare("CREATE TRIGGER reject_claim BEFORE INSERT ON claims BEGIN SELECT RAISE(ABORT, 'test failure'); END")
       .run();
@@ -253,7 +269,7 @@ describe("参加用リンクで開いて引き受ける", () => {
     } finally {
       await t.d1.prepare("DROP TRIGGER reject_claim").run();
     }
-    expect(await participantByKeyHash(t.db, sheetId, input.keyHash)).toBeNull();
-    expect(await insertParticipant(t.db, input)).not.toBeNull();
+    expect((await findSheetByParticipantToken(t.db, participantToken, key))?.participant).toBeNull();
+    expect(await insertParticipant(t.db, { sheetId, displayName: input.displayName })).not.toBeNull();
   });
 });
