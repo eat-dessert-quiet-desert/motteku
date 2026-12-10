@@ -61,7 +61,7 @@ export default defineConfig((ctx) => {
       assets: {
         htmlHandling: "none",
         notFoundHandling: "none",
-        runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+        runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*", "!/favicon.ico"],
       },
       // 例外は instrumentation.ts の onRequestError が1行の JSON で書き、Workers Logs に残す。
       // リクエストごとの記録（invocation logs）は URL を持ち、共有リンクの値がパスに入るので残さない。
