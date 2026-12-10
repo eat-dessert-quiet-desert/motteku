@@ -65,7 +65,7 @@ export default defineConfig({
         optimizeDeps: { force: true },
         cacheDir: browserCacheDir(ROOT),
         // vite.config.ts（vinext のプラグイン）を読まないので、部品が読む Next.js の API は vinext の実装へ向ける。
-        resolve: { alias: { "next/navigation": "vinext/shims/navigation" } },
+        resolve: { alias: { "next/navigation": "vinext/shims/navigation", "next/script": "vinext/shims/script" } },
         // vinext のプラグインがビルド時に埋める値（basePath は使っていない）。
         define: { "process.env.__NEXT_ROUTER_BASEPATH": JSON.stringify("") },
         test: {
