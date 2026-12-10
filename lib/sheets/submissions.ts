@@ -1,9 +1,10 @@
+import type { FormFields } from "../forms.ts";
 import { env } from "cloudflare:workers";
 import { verifyCreationToken } from "../access/turnstile.ts";
 import { isCapacityViolation } from "../db/errors.ts";
 import { type ActionState, failure } from "../access/action-state.ts";
-import { findParticipantByKey } from "../access/participant-lookup.ts";
-import { lookupParticipant } from "../access/sheet-entry.ts";
+import { findSheetByParticipantToken } from "../access/participant-lookup.ts";
+import { participantByKeyHash } from "../access/queries.ts";
 import {
   CLAIM_REJECTED,
   INVALID_INPUT,
@@ -21,7 +22,10 @@ import { DifferentSheetInput, insertSheet } from "./create.ts";
 import { readClaimForm, readSheetForm, SHEET_FIELDS } from "./input.ts";
 import { joinWithClaims } from "./join.ts";
 
-export async function submitCreate(formData: FormData, hostname: string): Promise<ActionState | { location: string }> {
+export async function submitCreate(
+  formData: FormFields,
+  hostname: string,
+): Promise<ActionState | { location: string }> {
   const input = readSheetForm(formData);
   if (input === null) return failure(INVALID_INPUT);
   const intent = formData.get(SHEET_FIELDS.intent);
@@ -47,17 +51,17 @@ export async function submitCreate(formData: FormData, hostname: string): Promis
  * 書くのは数が変わった品目だけ。先に埋まって書けなかった品目があれば、書けた分は残して失敗を返し、画面を出し直す。
  */
 export async function submitClaims(
-  formData: FormData,
+  formData: FormFields,
   key: string | null,
 ): Promise<ActionState | { location: string } | null> {
   const input = readClaimForm(formData);
   if (input === null) return failure(INVALID_INPUT);
-  const entry = await lookupParticipant(input.token, key);
-  if (!entry) return null;
-  const { sheetId, participant } = entry;
-  if (!key) return failure(RELOAD_REQUIRED);
-  const changes = input.rows.filter((r) => r.quantity !== r.expectedMine);
   const d = db();
+  const entry = await findSheetByParticipantToken(d, input.token, key);
+  if (!entry) return null;
+  const { sheetId, participant, keyHash } = entry;
+  if (!keyHash) return failure(RELOAD_REQUIRED);
+  const changes = input.rows.filter((r) => r.quantity !== r.expectedMine);
   const page = participantPath(input.token);
   let owner = participant;
   let written: boolean[] | null = null;
@@ -65,12 +69,12 @@ export async function submitClaims(
     if (!input.displayName || !changes.length || changes.some((r) => r.expectedMine !== 0))
       return failure(INVALID_INPUT);
     try {
-      written = await joinWithClaims(d, { sheetId, key, displayName: input.displayName, changes });
+      written = await joinWithClaims(d, { sheetId, keyHash, displayName: input.displayName, changes });
     } catch (error) {
       if (isCapacityViolation(error)) return failure(AT_CAPACITY);
       throw error;
     }
-    if (written === null) owner = await findParticipantByKey(d, sheetId, key);
+    if (written === null) owner = await participantByKeyHash(d, sheetId, keyHash);
   }
   if (written === null) {
     if (owner === null) return failure(NAME_TAKEN);

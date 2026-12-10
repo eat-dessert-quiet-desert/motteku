@@ -26,7 +26,7 @@
 | 例外の記録                            | vinext の `instrumentation.ts`（`onRequestError`）と Workers Logs（`observability`）。整形だけ `lib/access/request-error.ts` | `@sentry/cloudflare`（外部へ例外を送り、DSN の秘密と依存が増える。通知や集約が要るほど例外が出たら見直す）                                                                                                                                      | #19        |
 | アクセス解析と Core Web Vitals の計測 | Cloudflare Web Analytics（手動のビーコンをトップにだけ）                                                                     | Cookie を使わず、Core Web Vitals も同じ画面で見られる。自前（`web-vitals`＋Analytics Engine）は依存・束縛・集計の口が増える。ビーコンは送るときのパスを読むので、表のページには置かない（`docs/deploy.md`）。表のページも測りたくなったら見直す | #20        |
 | 共有のプレビュー（OGP）の画像         | 静的な PNG（`app/opengraph-image.png`。描き直しは `scripts/og-image.ts`）                                                    | `next/og`（Satori＋resvg）は Worker に wasm が載り、描くたびに無料プランの CPU 10ms を超えうる。表ごとに違う画像が要る（表の中身を出さない方針が変わる）なら見直す                                                                              | #20        |
-| 表の通常表示                          | Vite の静的資産と Workers の HTMLRewriter                                                                                    | nonce と照合済みの画面データだけを応答ごとに差し込む。表示部品と D1 の操作は従来の画面と共有する。                                                                                                                                              | #122       |
+| 表の通常表示                          | Vite が生成した HTML を vinext のサーバーモジュールに同梱                                                                    | nonce と照合済みの画面データだけを応答ごとに差し込む。表示部品と D1 の操作は従来の画面と共有する。                                                                                                                                              | #122       |
 
 ## 自作を続けるもの
 

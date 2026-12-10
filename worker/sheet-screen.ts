@@ -1,8 +1,7 @@
 import { NextRequest } from "next/server";
 import { LINK_TOKEN_PATTERN, newLinkToken } from "../lib/access/link-token.ts";
 import { PARTICIPANT_COOKIE } from "../lib/access/participant-cookie.ts";
-import { lookupParticipant } from "../lib/access/sheet-entry.ts";
-import { findSheetByOrganizerToken } from "../lib/access/sheet-lookup.ts";
+import { findSheetByParticipantToken } from "../lib/access/participant-lookup.ts";
 import { failure } from "../lib/access/action-state.ts";
 import { WRITE_LIMITED } from "../lib/copy/errors.ts";
 import { readLimitedText } from "../lib/access/request-body.ts";
@@ -32,14 +31,14 @@ async function screenFor(page: Page, key: string | null, env: Env): Promise<Shee
   if (page.kind === "create")
     return { ...page, intent: newLinkToken(), siteKey: env.APP_ENV === "production" ? env.TURNSTILE_SITE_KEY : "" };
   if (page.kind === "organize") {
-    const sheet = await findSheetByOrganizerToken(db(), page.token);
-    return sheet && { kind: page.kind, token: page.token, view: await organizerView(sheet) };
+    const view = await organizerView(page.token);
+    return view && { kind: page.kind, token: page.token, view };
   }
-  const entry = await lookupParticipant(page.token, key);
+  const entry = await findSheetByParticipantToken(db(), page.token, key);
   return entry && { kind: page.kind, token: page.token, view: await participantView(entry) };
 }
 
-async function submit(request: NextRequest, page: Page, key: string | null, env: Env, headers: Headers) {
+async function submit(request: Request, page: Page, key: string | null, env: Env, headers: Headers) {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return new Response(null, { status: 403, headers });
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/x-www-form-urlencoded")
@@ -48,8 +47,7 @@ async function submit(request: NextRequest, page: Page, key: string | null, env:
   if (!(await allowWrite(kind, request.headers))) return Response.json({ state: failure(WRITE_LIMITED) }, { headers });
   const text = await readLimitedText(request, 1024 * 1024);
   if (text === null) return new Response(null, { status: 413, headers });
-  const form = new FormData();
-  for (const [name, value] of new URLSearchParams(text)) form.append(name, value);
+  const form = new URLSearchParams(text);
   if (page.kind === "participate" && form.get(CLAIM_FIELDS.token) !== page.token)
     return new Response(null, { status: 400, headers });
   const result =
@@ -88,12 +86,12 @@ export async function sheetResponse(request: Request, env: Env): Promise<Respons
   for (const { key, value } of SECURITY_HEADERS) headers.set(key, value);
   if (page.kind !== "create") headers.set(NOINDEX.key, NOINDEX.value);
   try {
-    const req = new NextRequest(request);
-    const key = req.cookies.get(PARTICIPANT_COOKIE)?.value;
+    const participant = page.kind === "participate" ? new NextRequest(request) : undefined;
+    const key = participant?.cookies.get(PARTICIPANT_COOKIE)?.value;
     const validKey = key && LINK_TOKEN_PATTERN.test(key) ? key : null;
-    if (post) return await submit(req, page, validKey, env, headers);
+    if (post) return await submit(participant ?? request, page, validKey, env, headers);
     const screen = await screenFor(page, validKey, env);
-    return screen && (await documentFor(req, screen, env, headers));
+    return screen && (await documentFor(url.origin, screen, env, headers, participant));
   } catch (error) {
     const routePath = page.kind === "create" ? "/" : page.kind === "organize" ? "/o/[token]" : "/s/[token]";
     console.error(requestErrorLine(error, request.method, { routePath, routeType: post ? "action" : "render" }));

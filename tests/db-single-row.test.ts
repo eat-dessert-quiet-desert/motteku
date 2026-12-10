@@ -18,7 +18,16 @@ import * as schema from "../lib/db/schema.ts";
 import { sourceTexts } from "../lib/testing/sources.ts";
 
 /** 1行に決まらない単行の取得を残してよい関数（`相対パス#関数名` → どの行が返っても結果が同じ理由）。 */
-export const SINGLE_ROW_EXCEPTIONS: ReadonlyMap<string, string> = new Map();
+export const SINGLE_ROW_EXCEPTIONS: ReadonlyMap<string, string> = new Map([
+  [
+    "lib/access/queries.ts#participantSheetByToken",
+    "参加用トークンと参加者の鍵ハッシュはそれぞれ一意。LEFT JOIN の結果は最大1行。",
+  ],
+  [
+    "lib/sheets/queries.ts#organizerViewByHash",
+    "全品目を表示する。全行が一意な幹事の鍵で絞った同じ表に属し、表題と参加用トークンはどの行でも同じ。",
+  ],
+]);
 
 /** 単行の取得を置いてよいファイル。ドメインごとの `lib/<名前>/queries.ts`。 */
 const QUERIES_FILE = /^lib\/(?:[^/]+\/)+queries\.ts$/;

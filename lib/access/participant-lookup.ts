@@ -4,17 +4,11 @@
  */
 import type { Db } from "../db/client.ts";
 import { hashLinkToken, LINK_TOKEN_PATTERN } from "./link-token.ts";
-import { participantByKeyHash, participantSheetByToken, type ParticipantRow } from "./queries.ts";
+import { participantSheetByToken } from "./queries.ts";
 
-export type { ParticipantRow } from "./queries.ts";
-
-export async function findSheetByParticipantToken(db: Db, token: string) {
+export async function findSheetByParticipantToken(db: Db, token: string, key: string | null) {
   if (!LINK_TOKEN_PATTERN.test(token)) return null;
-  return participantSheetByToken(db, token);
-}
-
-/** `key` はその参加者のブラウザだけが持つ値。DB にはハッシュしか無いので、ハッシュにして引く。 */
-export async function findParticipantByKey(db: Db, sheetId: string, key: string): Promise<ParticipantRow | null> {
-  if (!LINK_TOKEN_PATTERN.test(key)) return null;
-  return participantByKeyHash(db, sheetId, await hashLinkToken(key));
+  const keyHash = key && LINK_TOKEN_PATTERN.test(key) ? await hashLinkToken(key) : null;
+  const entry = await participantSheetByToken(db, token, keyHash);
+  return entry && { ...entry, keyHash };
 }

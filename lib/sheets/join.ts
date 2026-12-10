@@ -18,7 +18,7 @@ export async function joinWithClaims(
   input: {
     sheetId: string;
     displayName: string;
-    key: string;
+    keyHash: string;
     changes: readonly ClaimChange[];
   },
 ): Promise<boolean[] | null> {
@@ -27,7 +27,7 @@ export async function joinWithClaims(
     id,
     sheetId: input.sheetId,
     displayName: input.displayName,
-    keyHash: await hashLinkToken(input.key),
+    keyHash: input.keyHash,
   });
   const cleanup = db
     .delete(participants)

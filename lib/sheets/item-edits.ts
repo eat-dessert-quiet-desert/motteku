@@ -1,4 +1,4 @@
-import { getStr, readDigits, TEXT_LIMITS } from "../forms.ts";
+import { type FormFields, getStr, readDigits, TEXT_LIMITS } from "../forms.ts";
 import { MAX_ITEMS, REQUIRED_MAX, REQUIRED_MIN } from "./input.ts";
 
 export interface EditableItem {
@@ -16,7 +16,7 @@ export const EDIT_COUNT = "edit-count";
 export const editField = (index: number, field: keyof ItemEdit) => `edit-${index}-${field}`;
 
 /** 消した行と足した行が同時にあると、差分は最大で表示行数の2倍になる。 */
-export function readItemEdits(form: FormData): ItemEdit[] | null {
+export function readItemEdits(form: FormFields): ItemEdit[] | null {
   const count = readDigits(getStr(form, EDIT_COUNT));
   if (count === null || count > 2 * MAX_ITEMS) return null;
   const edits: ItemEdit[] = [];
