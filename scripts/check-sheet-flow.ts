@@ -64,7 +64,28 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   await checkTitle(o, "持ち寄り表を作る");
   await o.getByLabel("表題（必須）").fill("検証用の表 <見本>");
   await o.getByRole("textbox", { name: "品目1", exact: true }).fill("紙皿");
+  await o.evaluate(() => {
+    window.addEventListener(
+      "pagehide",
+      () => {
+        sessionStorage.setItem(
+          "before-navigation",
+          JSON.stringify({
+            notice: document.querySelector('[role="status"]')?.textContent ?? null,
+            title: document.querySelector<HTMLInputElement>("#sheet-title")?.value,
+          }),
+        );
+      },
+      { once: true },
+    );
+  });
   await o.getByRole("button", { name: "作る", exact: true }).click();
+  await o.getByRole("heading", { name: "検証用の表 <見本>" }).waitFor();
+  assert.equal(
+    await o.evaluate(() => sessionStorage.getItem("before-navigation")),
+    JSON.stringify({ notice: null, title: "検証用の表 <見本>" }),
+  );
+  await o.getByRole("status").getByText("保存済み", { exact: true }).waitFor();
   await o.getByRole("button", { name: "参加用リンクをコピー" }).click();
   await o.getByText("参加用リンクをコピー済み", { exact: true }).waitFor();
   const link = await o.evaluate(() => navigator.clipboard.readText());
@@ -89,8 +110,10 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
     p.getByRole("button", { name: "引き受ける", exact: true }).click(),
   ]);
   await p.getByRole("button", { name: "直す", exact: true }).waitFor();
+  await p.getByRole("status").getByText("保存済み", { exact: true }).waitFor();
   await p.reload();
   assert.equal(await p.getByRole("spinbutton").inputValue(), "1");
+  assert.equal(await p.getByText("保存済み", { exact: true }).count(), 0);
   const data = firstAnswer.postData();
   assert.ok(data);
   const retry = { data, headers: { origin, "x-sheet-form": "1", "content-type": "application/x-www-form-urlencoded" } };
