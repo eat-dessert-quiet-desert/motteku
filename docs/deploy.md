@@ -56,7 +56,7 @@ Workers Free の HTTP リクエストは CPU 10 ms が上限。実行環境に�
 
 1. 本番の作成画面を開き、開発者ツールの Network でその文書の応答を選ぶ。画面の CSP は `Content-Security-Policy-Report-Only` の1本。その `script-src` の nonce と、同じ応答の HTML にあるすべての `<script>`、スクリプトの preload・modulepreload の nonce が一致することを確かめる。再読み込みすると nonce は変わる。`/?html=1` のサーバー描画でも同じ確認を行う。`/api/hello` には固定の `Content-Security-Policy` が1本付く。
 2. Turnstile が表示されたら、後から追加されたスクリプトも調べる。コンソールで `document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile/"]')?.nonce` を見て、いま開いている文書のヘッダーと照合する。幹事が検証用の表を作成し、別のブラウザで参加者が引き受け、幹事の再読み込みで数量を確かめる。操作時刻を控える。
-3. 配信中の Worker の `DB` が参照する本番 D1 のコンソールで、開始日と終了日を観測期間の日本時間の日付に置き換えて実行する。同じ日・同じ違反は1行にまとまり、`hits` が報告回数になる。
+3. 配信中の Worker の `DB` が参照する本番 D1 のコンソールで、開始日と終了日を観測期間の日本時間の日付に置き換えて実行する。同じ日・同じ違反は1行にまとまり、`hits` が報告回数になる。1日で50行に達すると既存の行の回数だけが増えるので、その日は新しい種類の違反を見落とす可能性がある。
 
    ```sql
    SELECT day, directive, blocked, page, source, hits,
