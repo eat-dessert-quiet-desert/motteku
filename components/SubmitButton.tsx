@@ -17,10 +17,12 @@ import { usePressGate } from "./press-gate.ts";
 export function SubmitButton({
   icon,
   children,
+  waitingLabel,
   variant = "primary",
 }: {
   icon: IconName;
   children: ReactNode;
+  waitingLabel?: string;
   variant?: ButtonVariant;
 }) {
   const { pending } = useFormStatus();
@@ -55,15 +57,15 @@ export function SubmitButton({
       ref={button}
       type="submit"
       onClick={onClick}
-      disabled={pending || blocked}
+      disabled={waitingLabel !== undefined || pending || blocked}
       aria-busy={pending || undefined}
       className={buttonClass(variant)}
     >
       <Icon
-        name={pending ? "pending" : icon}
+        name={pending || waitingLabel !== undefined ? "pending" : icon}
         className={pending ? "size-5 shrink-0 motion-safe:animate-spin" : undefined}
       />
-      {children}
+      {waitingLabel ?? children}
     </button>
   );
 }
