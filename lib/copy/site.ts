@@ -12,8 +12,8 @@ export const CREATE_LABEL = "持ち寄り表を作る";
 
 const SCREEN_TITLES = { create: CREATE_LABEL, organize: "幹事用の表", participate: "引き受ける品目" } as const;
 
-export function screenMetadata(screen: keyof typeof SCREEN_TITLES): Pick<Metadata, "title"> {
-  return { title: SCREEN_TITLES[screen] + " | " + SITE_NAME };
+export function screenMetadata(screen: keyof typeof SCREEN_TITLES) {
+  return { title: SCREEN_TITLES[screen] + " | " + SITE_NAME } satisfies Pick<Metadata, "title">;
 }
 
 export const SITE_DESCRIPTION =
@@ -38,8 +38,8 @@ export function siteMetadata(origin: URL): Metadata {
 }
 
 /** 全ページ共通の viewport。テーマ色は地の色（app/globals.css の `--color-canvas`）。 */
-export const SITE_VIEWPORT: Viewport = {
+export const SITE_VIEWPORT = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#f5f5f4",
-};
+} satisfies Viewport;

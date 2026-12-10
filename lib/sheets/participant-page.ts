@@ -12,7 +12,10 @@ export interface ParticipantPage extends ParticipantView {
 }
 
 export async function loadParticipantPage(token: string): Promise<ParticipantPage> {
-  const { sheetId, title, participant } = await openAsParticipant(token);
+  return participantView(await openAsParticipant(token));
+}
+
+export async function participantView({ sheetId, title, participant }: Awaited<ReturnType<typeof openAsParticipant>>) {
   return {
     title,
     items: await itemRows(db(), sheetId, participant?.id ?? null),

@@ -26,7 +26,7 @@ export function layerOf(rel: string): Layer | null {
     if (rel === "proxy.ts" || rel === "instrumentation.ts") return "入口";
     return null;
   }
-  if (top === "app" || rel === "worker/index.ts") return "入口";
+  if (top === "app" || top === "worker") return "入口";
   if (top === "components") return "部品";
   if (top === "lib" && second !== undefined) {
     if (parts.length === 2) return "土台";
