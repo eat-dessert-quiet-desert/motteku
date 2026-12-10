@@ -62,14 +62,25 @@ export default defineConfig({
       apply: "build",
       applyToEnvironment: (env) => env.name === "client",
       generateBundle() {
-        const headers = [...SECURITY_HEADERS, FIXED_CSP, NOINDEX];
+        // app/ の正本は vinext のアイコン URL と版の生成にも使う。
+        this.emitFile({
+          type: "asset",
+          fileName: "favicon.ico",
+          source: readFileSync(new URL("./app/favicon.ico", import.meta.url)),
+        });
+        const security = [...SECURITY_HEADERS, FIXED_CSP].map(({ key, value }) => `  ${key}: ${value}`);
         this.emitFile({
           type: "asset",
           fileName: "_headers",
           source: [
             "/" + this.environment.config.build.assetsDir + "/*",
             "  Cache-Control: public, max-age=31536000, immutable",
-            ...headers.map(({ key, value }) => `  ${key}: ${value}`),
+            ...security,
+            `  ${NOINDEX.key}: ${NOINDEX.value}`,
+            "",
+            "/favicon.ico",
+            "  Cache-Control: no-store, must-revalidate",
+            ...security,
             "",
           ].join("\n"),
         });

@@ -5,9 +5,11 @@
  * 画面の CSP は proxy.ts が付けるので、CSP だけは「proxy が通るか」と合わせて1本かを見る。
  * 見本のパスは app/ のページとルートから作るので、画面を足すと自動で見本に入る。
  */
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import viteConfig from "../vite.config.ts";
+import cloudflareConfig from "../cloudflare.config.ts";
 import { matchHeaders } from "vinext/config/config-matchers";
 import { describe, expect, it, vi } from "vitest";
 import { matchesMiddleware } from "../node_modules/vinext/dist/server/middleware-matcher.js";
@@ -104,7 +106,7 @@ describe("セキュリティヘッダ", () => {
     );
   });
 
-  it("クライアントビルドが Static Assets のヘッダーファイルを書き出す", async () => {
+  it("クライアントビルドが Static Assets にファビコンとパスごとのヘッダーを書き出す", async () => {
     const built = await build({
       configFile: false,
       publicDir: false,
@@ -119,13 +121,31 @@ describe("セキュリティヘッダ", () => {
     if (!("output" in built)) throw new Error("クライアントビルドの出力が無い");
     const asset = built.output.find((o) => o.fileName === "_headers");
     if (asset?.type !== "asset") throw new Error("配信用 _headers が無い");
-    const [path, ...lines] = String(asset.source).trimEnd().split("\n");
-    expect(path).toBe("/_next/static/*");
-    expect(lines.map((l) => l.trim().toLowerCase()).sort()).toEqual(
-      Object.entries({ ...SECURITY, ...FIXED_CSP, ...NOINDEX, "cache-control": "public, max-age=31536000, immutable" })
-        .map(([key, value]) => `${key}: ${value}`.toLowerCase())
-        .sort(),
+    const blocks = Object.fromEntries(
+      String(asset.source)
+        .trim()
+        .split(/\n\s*\n/)
+        .map((block) => {
+          const [path = "", ...lines] = block.split("\n");
+          return [path, lines.map((line) => line.trim().toLowerCase()).sort()] as const;
+        }),
     );
+    const shared = { ...SECURITY, ...FIXED_CSP };
+    for (const [path, expected] of Object.entries({
+      "/_next/static/*": { ...shared, ...NOINDEX, "cache-control": "public, max-age=31536000, immutable" },
+      "/favicon.ico": { ...shared, ...NO_STORE },
+    })) {
+      expect(blocks[path], path).toEqual(
+        Object.entries(expected)
+          .map(([key, value]) => `${key}: ${value}`.toLowerCase())
+          .sort(),
+      );
+    }
+    const icon = built.output.find((o) => o.fileName === "favicon.ico");
+    if (icon?.type !== "asset") throw new Error("Static Assets にファビコンが無い");
+    expect(Buffer.from(icon.source)).toEqual(readFileSync(new URL("../app/favicon.ico", import.meta.url)));
+    const assets = cloudflareConfig({ mode: "local", isPreview: false }).worker.assets;
+    expect(assets?.runWorkerFirst).toContain("!/favicon.ico");
   });
 
   it("ビルド成果物は no-store にしない（ファイル名にハッシュが入り、長く置いてよい）", () => {
