@@ -6,7 +6,11 @@ import type { Db } from "../db/client.ts";
 import { hashLinkToken, LINK_TOKEN_PATTERN } from "./link-token.ts";
 import { organizerSheetByHash } from "./queries.ts";
 
+export function organizerHash(token: string) {
+  return LINK_TOKEN_PATTERN.test(token) ? hashLinkToken(token) : null;
+}
+
 export async function findSheetByOrganizerToken(db: Db, token: string) {
-  if (!LINK_TOKEN_PATTERN.test(token)) return null;
-  return organizerSheetByHash(db, await hashLinkToken(token));
+  const hash = await organizerHash(token);
+  return hash === null ? null : organizerSheetByHash(db, hash);
 }

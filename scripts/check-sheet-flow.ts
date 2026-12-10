@@ -25,15 +25,21 @@ async function checkTitle(page: Page, title: string) {
     assert.equal(response.headers()["x-robots-tag"], "noindex, nofollow");
     assert.ok(!html.includes("cloudflareinsights.com/beacon"));
   }
-  const meta = await page.evaluate((html) => {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    return [
-      doc.title,
-      doc.querySelector('meta[property="og:title"]')?.getAttribute("content"),
-      doc.querySelector('meta[name="twitter:title"]')?.getAttribute("content"),
-    ];
-  }, html);
-  assert.deepEqual(meta, [title + " | motteku", "motteku", "motteku"]);
+  const meta = await page.evaluate(
+    ({ html, nonce }) => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      return [
+        [...doc.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script, link[rel="modulepreload"]')].every(
+          (el) => el.nonce === nonce,
+        ),
+        doc.title,
+        doc.querySelector('meta[property="og:title"]')?.getAttribute("content"),
+        doc.querySelector('meta[name="twitter:title"]')?.getAttribute("content"),
+      ];
+    },
+    { html, nonce },
+  );
+  assert.deepEqual(meta, [true, title + " | motteku", "motteku", "motteku"]);
 }
 
 async function checkMissing(page: Page, origin: string) {

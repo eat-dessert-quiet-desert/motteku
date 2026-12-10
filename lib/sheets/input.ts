@@ -3,7 +3,7 @@
  *
  * ブラウザの検査（required・min・max）を外した送信も来る前提で、サーバーでも同じ線で切る。
  */
-import { getRowCount, getStr, readDigits, TEXT_LIMITS } from "../forms.ts";
+import { type FormFields, getRowCount, getStr, readDigits, TEXT_LIMITS } from "../forms.ts";
 
 /** 欄の名前。 */
 export const SHEET_FIELDS = {
@@ -28,7 +28,7 @@ export interface SheetInput {
 }
 
 /** 読めなければ null（表題が空・品目が1つも無い・必要数が範囲外）。名前が空の行は飛ばす。 */
-export function readSheetForm(formData: FormData): SheetInput | null {
+export function readSheetForm(formData: FormFields): SheetInput | null {
   const title = getStr(formData, SHEET_FIELDS.title, { max: TEXT_LIMITS.short });
   if (title === "") return null;
   const items: { name: string; required: number }[] = [];
@@ -72,7 +72,7 @@ export interface ClaimFormInput {
 }
 
 /** 読めなければ null（品目が1つも無い・版や数が範囲外）。 */
-export function readClaimForm(formData: FormData): ClaimFormInput | null {
+export function readClaimForm(formData: FormFields): ClaimFormInput | null {
   const rows: { itemId: string; itemRevision: number; expectedMine: number; quantity: number }[] = [];
   const seen = new Set<string>();
   const count = getRowCount(formData, CLAIM_FIELDS.rows, MAX_ITEMS);

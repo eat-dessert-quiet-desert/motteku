@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { hashLinkToken } from "../access/link-token.ts";
-import { findParticipantByKey, findSheetByParticipantToken } from "../access/participant-lookup.ts";
+import { findSheetByParticipantToken } from "../access/participant-lookup.ts";
+import { participantByKeyHash } from "../access/queries.ts";
 import { findSheetByOrganizerToken } from "../access/sheet-lookup.ts";
 import { saveClaims, setClaim } from "../db/claims.ts";
 import { participants } from "../db/schema.ts";
@@ -10,7 +11,7 @@ import { insertSheet } from "./create.ts";
 import { insertParticipant, joinWithClaims } from "./join.ts";
 import { saveItemEdits } from "./edit.ts";
 import type { ItemEdit } from "./item-edits.ts";
-import { itemRows } from "./queries.ts";
+import { itemRows, organizerViewByHash } from "./queries.ts";
 
 const t = setupTestDb();
 
@@ -91,10 +92,33 @@ describe("参加用リンクで開いて引き受ける", () => {
     });
     const organizer = await findSheetByOrganizerToken(t.db, organizerToken);
     if (organizer === null) throw new Error("作った表が読めない");
-    const sheet = await findSheetByParticipantToken(t.db, organizer.participantToken);
-    expect(sheet).toEqual({ id: organizer.id, title });
-    return { sheetId: organizer.id, items: await itemRows(t.db, organizer.id, null), organizerToken };
+    const sheet = await findSheetByParticipantToken(t.db, organizer.participantToken, null);
+    expect(sheet).toMatchObject({ sheetId: organizer.id, title, participant: null });
+    return {
+      sheetId: organizer.id,
+      participantToken: organizer.participantToken,
+      items: await itemRows(t.db, organizer.id, null),
+      organizerToken,
+    };
   }
+
+  it("幹事の照合で表と数量を読み、品目がない表と一致しないリンクを区別する", async () => {
+    const sheet = await open("幹事の照合");
+    const hash = await hashLinkToken(sheet.organizerToken);
+    const view = await organizerViewByHash(t.db, hash);
+    expect(view?.participantToken).toBe(sheet.participantToken);
+    expect(view?.items.map(({ name, claimed }) => [name, claimed])).toEqual([
+      ["炭", 0],
+      ["お茶", 0],
+    ]);
+    await t.d1.prepare("delete from items where sheet_id = ?").bind(sheet.sheetId).run();
+    expect(await organizerViewByHash(t.db, hash)).toEqual({
+      title: "幹事の照合",
+      participantToken: sheet.participantToken,
+      items: [],
+    });
+    expect(await organizerViewByHash(t.db, await hashLinkToken(sheet.participantToken))).toBeNull();
+  });
 
   it("幹事の差分を再送でき、古い版・別表・回答を損ねる変更を防ぐ", async () => {
     const sheet = await open("編集");
@@ -133,21 +157,27 @@ describe("参加用リンクで開いて引き受ける", () => {
   it("参加用リンクの値で同じ表が引け、幹事用リンクの値・形の合わない値では引けない", async () => {
     const { sheetId, organizerToken } = await open("芋煮");
     expect(sheetId).toBe((await findSheetByOrganizerToken(t.db, organizerToken))?.id);
-    expect(await findSheetByParticipantToken(t.db, organizerToken)).toBeNull();
-    expect(await findSheetByParticipantToken(t.db, "短い")).toBeNull();
+    expect(await findSheetByParticipantToken(t.db, organizerToken, null)).toBeNull();
+    expect(await findSheetByParticipantToken(t.db, "短い", null)).toBeNull();
   });
 
-  it("参加者は自分の値でだけ引け、値は DB にハッシュでしか残らない", async () => {
-    const { sheetId } = await open("鍋");
-    const other = await open("別の鍋");
-    const joined = await insertParticipant(t.db, { sheetId, displayName: "山田太郎" });
-    if (joined === null) throw new Error("参加できない");
-    expect(await findParticipantByKey(t.db, sheetId, joined.key)).toEqual({ id: joined.id, displayName: "山田太郎" });
-    expect(await findParticipantByKey(t.db, other.sheetId, joined.key)).toBeNull();
-    expect(await findParticipantByKey(t.db, sheetId, "A".repeat(22))).toBeNull();
-    expect(await findParticipantByKey(t.db, sheetId, "")).toBeNull();
+  it("参加用リンクを引くときに、その表の鍵でだけ本人の表示名を返す", async () => {
+    const sheet = await open("参加の照合");
+    const other = await open("別表の照合");
+    const joined = await insertParticipant(t.db, { sheetId: sheet.sheetId, displayName: "参加者" });
+    if (!joined) throw new Error("参加できない");
+    const entry = (token: string, key: string | null) => findSheetByParticipantToken(t.db, token, key);
+    expect((await entry(sheet.participantToken, joined.key))?.participant).toEqual({
+      id: joined.id,
+      displayName: "参加者",
+    });
+    expect((await entry(other.participantToken, joined.key))?.participant).toBeNull();
+    expect((await entry(sheet.participantToken, null))?.participant).toBeNull();
+    expect((await entry(sheet.participantToken, ""))?.participant).toBeNull();
+    expect((await entry(sheet.participantToken, "A".repeat(22)))?.participant).toBeNull();
     const [stored] = await t.db.select().from(participants).where(eq(participants.id, joined.id));
     expect(stored?.keyHash).toBe(await hashLinkToken(joined.key));
+    expect(await entry("X".repeat(22), joined.key)).toBeNull();
   });
 
   it("同じ表では同じ表示名で参加できず、別の表ならできる", async () => {
@@ -198,21 +228,21 @@ describe("参加用リンクで開いて引き受ける", () => {
       expectedMine: 0,
       quantity: i === 0 ? 1 : 9,
     }));
-    const input = { sheetId, key, displayName: "参加者", changes };
+    const input = { sheetId, keyHash: await hashLinkToken(key), displayName: "参加者", changes };
     expect(await joinWithClaims(t.db, input)).toEqual([true, false]);
-    const joined = await findParticipantByKey(t.db, sheetId, key);
+    const joined = await participantByKeyHash(t.db, sheetId, input.keyHash);
     expect((await itemRows(t.db, sheetId, joined?.id ?? null)).map((i) => i.mine)).toEqual([1, 0]);
-    expect(await joinWithClaims(t.db, { ...input, key: "S".repeat(22) })).toBeNull();
-    expect(await findParticipantByKey(t.db, sheetId, "S".repeat(22))).toBeNull();
+    expect(await joinWithClaims(t.db, { ...input, keyHash: await hashLinkToken("S".repeat(22)) })).toBeNull();
+    expect(await participantByKeyHash(t.db, sheetId, await hashLinkToken("S".repeat(22)))).toBeNull();
   });
 
   it("初参加で全件競合、または DB 例外なら表示名を解放する", async () => {
     const { sheetId, items } = await open("原子性");
     const key = "T".repeat(22);
     const changes = items.map((r) => ({ itemId: r.id, itemRevision: r.revision, expectedMine: 0, quantity: 99 }));
-    const input = { sheetId, key, displayName: "参加者", changes };
+    const input = { sheetId, keyHash: await hashLinkToken(key), displayName: "参加者", changes };
     expect(await joinWithClaims(t.db, input)).toEqual([false, false]);
-    expect(await findParticipantByKey(t.db, sheetId, key)).toBeNull();
+    expect(await participantByKeyHash(t.db, sheetId, input.keyHash)).toBeNull();
     await t.d1
       .prepare("CREATE TRIGGER reject_claim BEFORE INSERT ON claims BEGIN SELECT RAISE(ABORT, 'test failure'); END")
       .run();
@@ -223,7 +253,7 @@ describe("参加用リンクで開いて引き受ける", () => {
     } finally {
       await t.d1.prepare("DROP TRIGGER reject_claim").run();
     }
-    expect(await findParticipantByKey(t.db, sheetId, key)).toBeNull();
+    expect(await participantByKeyHash(t.db, sheetId, input.keyHash)).toBeNull();
     expect(await insertParticipant(t.db, input)).not.toBeNull();
   });
 });

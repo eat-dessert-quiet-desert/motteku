@@ -28,6 +28,9 @@ export const TEXT_LIMITS = {
  */
 export const MAX_FORM_ROWS = 200;
 
+/** Server Action の FormData と通常の POST の URLSearchParams に共通する読み口。 */
+export type FormFields = Pick<FormData, "get">;
+
 /** `getStr` / `getStrOrNull` の設定。 */
 export interface GetStrOptions {
   /** 最大文字数。超えた分は切り詰める。既定は `TEXT_LIMITS.long`（無制限ではない）。 */
@@ -53,14 +56,14 @@ function truncateChars(v: string, max: number): string {
 }
 
 /** FormData から trim 済みの文字列を取り出す（未指定・ファイルは空文字）。上限を超えた分は切り詰める。 */
-export function getStr(formData: FormData, key: string, opts?: GetStrOptions): string {
+export function getStr(formData: FormFields, key: string, opts?: GetStrOptions): string {
   const raw = formData.get(key);
   const v = stripNul(typeof raw === "string" ? raw : "").trim();
   return truncateChars(v, opts?.max ?? TEXT_LIMITS.long);
 }
 
 /** `getStr` の空を null にしたもの。 */
-export function getStrOrNull(formData: FormData, key: string, opts?: GetStrOptions): string | null {
+export function getStrOrNull(formData: FormFields, key: string, opts?: GetStrOptions): string | null {
   return getStr(formData, key, opts) || null;
 }
 
@@ -68,7 +71,7 @@ export function getStrOrNull(formData: FormData, key: string, opts?: GetStrOptio
  * 行を追加できるフォームの行数を読む。正の整数だけを受け、上限（既定 `MAX_FORM_ROWS`）で丸める。
  * `Infinity`・巨大な数・小数・負の数をそのままループの上限にすると、1回の送信でサーバーが回り続ける。
  */
-export function getRowCount(formData: FormData, key: string, max: number = MAX_FORM_ROWS): number {
+export function getRowCount(formData: FormFields, key: string, max: number = MAX_FORM_ROWS): number {
   const n = Number(getStr(formData, key));
   if (!Number.isInteger(n) || n <= 0) return 0;
   return Math.min(n, max);
