@@ -11,8 +11,8 @@ name: CI
 #   `merge_group` のときは `github.event.pull_request` と `github.head_ref` が空になる。PR を前提にした式には代わりを添える。
 #
 # 【重要】draft の PR でも回す。`if: draft == false` で飛ばさないこと。
-#   public リポジトリなので標準のランナーは無料で、節約する理由が無い。
 #   飛ばすとジョブが skipped になり、GitHub は skipped の必須チェックを成功として扱う。
+#   ドラフト中のコミットも検査するので、レビュー可能への切り替えだけでは再実行しない。
 #
 # 【重要】ブランチ保護の必須チェックは `quality-gate` の1本だけ。
 #   工程を足すときは、ジョブを増やさず `pnpm gate` の中に足す。ジョブ名を必須チェックへ並べると、
@@ -22,7 +22,7 @@ name: CI
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   merge_group:
     types: [checks_requested]
 
