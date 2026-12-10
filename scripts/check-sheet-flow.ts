@@ -13,8 +13,7 @@ import { checkSiteLinks } from "./check-site-links.ts";
 import { cliArgs } from "./lib/args.ts";
 import { LOCALE_CONTEXT, LOCALE_LAUNCH } from "./lib/browser-locale.ts";
 
-async function checkTitle(page: Page, title: string) {
-  await checkSiteLinks(page, title === "持ち寄り表を作る");
+async function checkScreenMetadata(page: Page, title: string) {
   const response = await page.request.get(page.url());
   assert.match(response.headers()["cache-control"] ?? "", /no-store/);
   const html = await response.text();
@@ -43,6 +42,7 @@ async function checkTitle(page: Page, title: string) {
     { html, nonce },
   );
   assert.deepEqual(meta, [true, title + " | motteku", "motteku", "motteku"]);
+  return checkSiteLinks(page, title === "持ち寄り表を作る");
 }
 
 async function checkMissing(page: Page, origin: string) {
@@ -50,6 +50,7 @@ async function checkMissing(page: Page, origin: string) {
   for (const prefix of ["/o/", "/s/", "/"]) {
     const response = await page.goto(origin + prefix + missing);
     assert.equal(response?.status(), 404);
+    await checkSiteLinks(page, false);
     assert.ok(response && !(await response.text()).includes(missing), "404 の HTML に入力したパスが残った");
     assert.equal(await page.locator("html").getAttribute("lang"), "ja");
     assert.equal(await page.title(), await page.getByRole("heading", { level: 1 }).innerText());
@@ -61,7 +62,7 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   const o = await organizer.newPage();
   await checkMissing(o, origin);
   await o.getByRole("link", { name: "持ち寄り表を作る" }).click();
-  await checkTitle(o, "持ち寄り表を作る");
+  const icons = await checkScreenMetadata(o, "持ち寄り表を作る");
   await o.getByLabel("表題（必須）").fill("検証用の表 <見本>");
   await o.getByRole("textbox", { name: "品目1", exact: true }).fill("紙皿");
   await o.evaluate(() => {
@@ -90,11 +91,11 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   await o.getByText("参加用リンクをコピー済み", { exact: true }).waitFor();
   const link = await o.evaluate(() => navigator.clipboard.readText());
   assert.equal(new URL(link).origin, origin);
-  await checkTitle(o, "幹事用の表");
+  assert.deepEqual(await checkScreenMetadata(o, "幹事用の表"), icons);
   await o.getByRole("heading", { name: "検証用の表 <見本>" }).waitFor();
   const p = await participant.newPage();
   await p.goto(link);
-  await checkTitle(p, "引き受ける品目");
+  assert.deepEqual(await checkScreenMetadata(p, "引き受ける品目"), icons);
   const source = await p.request.get(link);
   const organizerToken = new URL(o.url()).pathname.split("/").at(-1);
   assert.ok(organizerToken && !(await source.text()).includes(organizerToken));
@@ -150,7 +151,7 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   await visitor.reload();
   assert.equal(await visitor.getByRole("progressbar").count(), 1);
   await visitor.getByRole("progressbar", { name: "氷" }).waitFor();
-  return { organizer: o.url(), participant: link };
+  return { organizer: o.url(), participant: link, icons };
 }
 
 async function run(state: string, vitals: boolean, cpu: boolean) {
@@ -186,11 +187,11 @@ async function run(state: string, vitals: boolean, cpu: boolean) {
       try {
         const page = await noScript.newPage();
         await page.goto(new URL("/?html=1", url).href);
-        await checkSiteLinks(page, true);
+        assert.deepEqual(await checkSiteLinks(page, true), links.icons);
         await page.goto(links.organizer);
         await page.getByRole("heading", { name: "検証用の表 <見本>" }).waitFor();
         assert.equal(new URL(page.url()).searchParams.get("html"), "1");
-        await checkSiteLinks(page, false);
+        assert.deepEqual(await checkSiteLinks(page, false), links.icons);
       } finally {
         await noScript.close();
       }
