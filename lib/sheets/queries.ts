@@ -68,16 +68,21 @@ export async function organizerViewByHash(db: Db, hash: string): Promise<Organiz
   };
 }
 
-/** 表・本人・数量を同じスナップショットで読む。品目が0件でも表自体は返す。 */
+/**
+ * 表・本人・数量を同じスナップショットで読む。品目が0件でも表自体は返す。
+ * 本人の決め方（同じ表の参加者で、鍵のハッシュが一致する1人）は、回答の保存が使う
+ * lib/access/queries.ts の `participantSheetByToken` と同じ。片方を変えたら両方を直す（sheets.db.test.ts が突き合わせる）。
+ * 素の SQL にしている理由は docs/selection.md の「参加画面の取得・回答の保存」。
+ */
 export async function participantViewByToken(
-  d1: D1Database,
+  db: Db,
   token: string,
   key: string | null,
 ): Promise<ParticipantPage | null> {
   const credentials = await participantCredentials(token, key);
   if (!credentials) return null;
   type Row = Pick<ParticipantPage, "title" | "displayName"> & (OwnItemRow | { id: null });
-  const { results } = await d1
+  const { results } = await db.$client
     .prepare(
       `
       SELECT s.title, p.display_name AS displayName, i.id, i.name, i.required, i.revision,
