@@ -84,7 +84,7 @@ export function Stepper({
             field.setCustomValidity(field.value && number === null ? "整数を半角数字で入力" : "");
             if (field.validity.valid && number !== null) onChange(number);
           }}
-          className="quantity-input control-focus h-10 min-w-0 rounded-lg border border-control bg-surface text-center text-base font-bold tabular-nums user-invalid:border-2 user-invalid:border-danger"
+          className="quantity-input control-focus h-12 min-w-0 rounded-lg border border-control bg-surface text-center text-base font-bold tabular-nums user-invalid:border-2 user-invalid:border-danger"
         />
         <button
           type="button"

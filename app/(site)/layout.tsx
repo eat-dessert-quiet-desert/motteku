@@ -12,7 +12,8 @@ import "../globals.css";
  * 下に表のページ（パスに共有リンクの値が入るもの）を置かない（tests/share-preview.test.ts）。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  return { ...siteMetadata(await requestOrigin()), ...screenMetadata("create") };
+  const origin = await requestOrigin();
+  return { ...siteMetadata(origin), ...screenMetadata("create"), alternates: { canonical: origin } };
 }
 
 export const viewport: Viewport = SITE_VIEWPORT;
