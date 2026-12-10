@@ -36,7 +36,7 @@ async function createSheet(db: Db, input: SheetInput) {
   const sheet = await findSheetByOrganizerToken(db, organizerToken);
   if (sheet === null) throw new Error(`作った表が読めない: ${input.title}`);
   const sheetId = sheet.id;
-  const reload = (): Promise<readonly Item[]> => itemRows(db, sheetId, null);
+  const reload = (): Promise<readonly Item[]> => itemRows(db, sheetId);
   const join = async (displayName: string) => {
     const joined = await insertParticipant(db, { sheetId, displayName });
     if (joined === null) throw new Error(`参加者を作れない: ${displayName}`);

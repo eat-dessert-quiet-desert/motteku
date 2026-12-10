@@ -47,7 +47,7 @@ function editStatement(db: Db, sheetId: string, edit: ItemEdit) {
 /** DB でも各文の実行時に件数・版・引き受けを照合する。再送で成立済みの行には書き込まない。 */
 export async function saveItemEdits(db: Db, sheetId: string, edits: readonly ItemEdit[]): Promise<string[]> {
   if (!edits.length) return [];
-  const current = await itemRows(db, sheetId, null);
+  const current = await itemRows(db, sheetId);
   const byId = new Map(current.map((item) => [item.id, item]));
   const pending: ItemEdit[] = [];
   const conflicts: string[] = [];

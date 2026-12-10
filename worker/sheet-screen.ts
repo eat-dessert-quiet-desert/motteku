@@ -1,17 +1,15 @@
 import { NextRequest } from "next/server";
 import { LINK_TOKEN_PATTERN, newLinkToken } from "../lib/access/link-token.ts";
 import { PARTICIPANT_COOKIE } from "../lib/access/participant-cookie.ts";
-import { findSheetByParticipantToken } from "../lib/access/participant-lookup.ts";
 import { failure } from "../lib/access/action-state.ts";
 import { WRITE_LIMITED } from "../lib/copy/errors.ts";
 import { readLimitedText } from "../lib/access/request-body.ts";
 import { allowWrite } from "../lib/access/write-limit.ts";
 import { requestErrorLine } from "../lib/access/request-error.ts";
 import { NOINDEX, SECURITY_HEADERS } from "../lib/csp/static-headers.ts";
-import { db } from "../lib/db/index.ts";
 import { CLAIM_FIELDS } from "../lib/sheets/input.ts";
 import { organizerView } from "../lib/sheets/organizer-page.ts";
-import { participantView } from "../lib/sheets/participant-page.ts";
+import { participantViewByToken } from "../lib/sheets/queries.ts";
 import type { ScreenReply, SheetScreen } from "../lib/sheets/screen.ts";
 import { submitEdits } from "../lib/sheets/submit-edits.ts";
 import { submitClaims, submitCreate } from "../lib/sheets/submissions.ts";
@@ -34,8 +32,8 @@ async function screenFor(page: Page, key: string | null, env: Env): Promise<Shee
     const view = await organizerView(page.token);
     return view && { kind: page.kind, token: page.token, view };
   }
-  const entry = await findSheetByParticipantToken(db(), page.token, key);
-  return entry && { kind: page.kind, token: page.token, view: await participantView(entry) };
+  const view = await participantViewByToken(env.DB, page.token, key);
+  return view && { kind: page.kind, token: page.token, view };
 }
 
 async function submit(request: Request, page: Page, key: string | null, env: Env, headers: Headers) {
@@ -86,12 +84,13 @@ export async function sheetResponse(request: Request, env: Env): Promise<Respons
   for (const { key, value } of SECURITY_HEADERS) headers.set(key, value);
   if (page.kind !== "create") headers.set(NOINDEX.key, NOINDEX.value);
   try {
-    const participant = page.kind === "participate" ? new NextRequest(request) : undefined;
+    const participant =
+      page.kind === "participate" && request.headers.has("cookie") ? new NextRequest(request) : undefined;
     const key = participant?.cookies.get(PARTICIPANT_COOKIE)?.value;
     const validKey = key && LINK_TOKEN_PATTERN.test(key) ? key : null;
     if (post) return await submit(participant ?? request, page, validKey, env, headers);
     const screen = await screenFor(page, validKey, env);
-    return screen && (await documentFor(url.origin, screen, env, headers, participant));
+    return screen && (await documentFor(url.origin, screen, env, headers, validKey !== null));
   } catch (error) {
     const routePath = page.kind === "create" ? "/" : page.kind === "organize" ? "/o/[token]" : "/s/[token]";
     console.error(requestErrorLine(error, request.method, { routePath, routeType: post ? "action" : "render" }));

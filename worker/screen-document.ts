@@ -1,7 +1,6 @@
 import type {} from "@vitejs/plugin-rsc/types";
-import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { prepareParticipantCookie } from "../lib/access/participant-cookie.ts";
+import { setParticipantCookie } from "../lib/access/participant-cookie.ts";
 import { screenMetadata } from "../lib/copy/site.ts";
 import { contentSecurityPolicy, CSP_HEADER, newNonce } from "../lib/csp/policy.ts";
 import type { SheetScreen } from "../lib/sheets/screen.ts";
@@ -15,7 +14,7 @@ export async function documentFor(
   screen: SheetScreen,
   env: Env,
   headers: Headers,
-  participant?: NextRequest,
+  hasParticipantKey: boolean,
 ) {
   const { default: template } = await import.meta.viteRsc.loadModule<{ default: string }>("ssr", "screen-template");
   const nonce = newNonce();
@@ -40,8 +39,8 @@ export async function documentFor(
     /@@(?:TITLE|NONCE|SCREEN|ORIGIN)@@|<!--@@(?:BEACON|CANONICAL)@@-->/g,
     (slot) => slots[slot] ?? slot,
   );
-  if (!participant) return new Response(html, { headers });
+  if (screen.kind !== "participate" || hasParticipantKey) return new Response(html, { headers });
   const response = new NextResponse(html, { headers });
-  prepareParticipantCookie(participant, response);
+  setParticipantCookie(response, screen.token);
   return response;
 }
