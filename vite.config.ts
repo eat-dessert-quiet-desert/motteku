@@ -1,3 +1,5 @@
+import { hash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
@@ -8,6 +10,11 @@ import { FIXED_CSP, NOINDEX, SECURITY_HEADERS } from "./lib/csp/static-headers.t
 // client が資産名を確定し、その後の ssr ビルドが同じ HTML を Worker のモジュールにする。
 let screenHtml: string | undefined;
 const screenModule = "virtual:motteku-screen-html";
+
+// vinext のファイルメタデータと同じ版を付け、過去に 404 だった URL をブラウザが使い続けるのを防ぐ。
+function iconVersion(file: string): string {
+  return hash("sha1", readFileSync(new URL(`./app/${file}`, import.meta.url))).slice(0, 16);
+}
 
 export default defineConfig({
   html: { cspNonce: "@@NONCE@@" },
@@ -34,9 +41,15 @@ export default defineConfig({
           if (this.environment.name !== "client") return;
           const asset = bundle["app/screen.html"];
           if (asset?.type !== "asset" || typeof asset.source !== "string") throw new Error("画面の HTML がありません");
-          const meta = { SITE_NAME, SITE_DESCRIPTION, THEME_COLOR: SITE_VIEWPORT.themeColor };
+          const meta = {
+            SITE_NAME,
+            SITE_DESCRIPTION,
+            THEME_COLOR: SITE_VIEWPORT.themeColor,
+            FAVICON_VERSION: iconVersion("favicon.ico"),
+            APPLE_ICON_VERSION: iconVersion("apple-icon.png"),
+          };
           screenHtml = asset.source.replace(
-            /@@(SITE_NAME|SITE_DESCRIPTION|THEME_COLOR)@@/g,
+            /@@(SITE_NAME|SITE_DESCRIPTION|THEME_COLOR|FAVICON_VERSION|APPLE_ICON_VERSION)@@/g,
             (_, key: keyof typeof meta) =>
               meta[key].replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;"),
           );
