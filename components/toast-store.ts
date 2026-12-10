@@ -20,7 +20,7 @@ function emit(next: Toast | null): void {
   for (const l of listeners) l();
 }
 
-export function showToast(result: { ok: boolean; message: string }, owner: symbol): void {
+export function showToast(result: { ok: boolean; message: string }, owner: Toast["owner"]): void {
   emit(
     result.message ? { id: nextId++, ok: result.ok, message: result.message, owner: result.ok ? null : owner } : null,
   );
