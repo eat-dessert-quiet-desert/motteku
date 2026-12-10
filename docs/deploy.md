@@ -52,28 +52,24 @@ Workers Free の HTTP リクエストは CPU 10 ms が上限。実行環境に�
 
 ### 画面の CSP（nonce と違反の報告）
 
-画面の CSP は `proxy.ts` がリクエストごとに nonce を付け、いまは Report-Only（`lib/csp/policy.ts` の `ENFORCED`）。手元の起動で付いても、置き場によっては描画に nonce が届かない落とし穴がある（仕様 auth-security の AS18）ので、デプロイ先で数える。
+通常の画面は Worker、サーバー描画の画面は `proxy.ts` がリクエストごとに nonce を付ける。方針はどちらも `lib/csp/policy.ts`。Report-Only の間は違反があっても画面を操作できるので、操作の結果と違反報告の両方を記録する。
 
-1. nonce の数を数える。`<script>` の数と、そのうち nonce の付いた数が同じであること（`<本番の URL>` は手元で置き換える）:
+1. 本番の作成画面を開き、開発者ツールの Network でその文書の応答を選ぶ。画面の CSP は `Content-Security-Policy-Report-Only` の1本。その `script-src` の nonce と、同じ応答の HTML にあるすべての `<script>`、スクリプトの preload・modulepreload の nonce が一致することを確かめる。再読み込みすると nonce は変わる。`/?html=1` のサーバー描画でも同じ確認を行う。`/api/hello` には固定の `Content-Security-Policy` が1本付く。
+2. Turnstile が表示されたら、後から追加されたスクリプトも調べる。コンソールで `document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile/"]')?.nonce` を見て、いま開いている文書のヘッダーと照合する。幹事が検証用の表を作成し、別のブラウザで参加者が引き受け、幹事の再読み込みで数量を確かめる。操作時刻を控える。
+3. 配信中の Worker の `DB` が参照する本番 D1 のコンソールで、開始日と終了日を観測期間の日本時間の日付に置き換えて実行する。同じ日・同じ違反は1行にまとまり、`hits` が報告回数になる。
 
-   ```bash
-   curl -s -D /dev/stderr '<本番の URL>/' -o page.html 2>&1 | grep -i '^content-security-policy'
-   echo "script: $(grep -o '<script' page.html | wc -l) nonce: $(grep -o '<script[^>]*nonce=' page.html | wc -l)"
+   ```sql
+   SELECT day, directive, blocked, page, source, hits,
+          datetime(updated_at / 1000, 'unixepoch', '+9 hours') AS last_jst
+   FROM csp_reports
+   WHERE day BETWEEN 'YYYY-MM-DD' AND 'YYYY-MM-DD'
+   ORDER BY day, hits DESC;
    ```
 
-   CSP のヘッダは `content-security-policy-report-only` の1本だけで、`/api/hello` には固定の `content-security-policy` の1本だけが付く。
+   - `source` があれば、自オリジンのページ・ビルド成果物と行番号（記録がある場合）を調べる。空欄はブラウザが違反元を通知しなかった場合や、違反元が外部の場合にも生じる。
+   - 空欄でも、`page`・`directive`・`blocked` と最終記録時刻を操作と突き合わせる。たとえば、作成画面で `script-src-elem` が `https://challenges.cloudflare.com` を指す行は Turnstile の読み込みを調べる。公開 issue には画面の種類、指令、件数、操作の結果を残す。幹事用・参加用リンクや nonce は載せない。
 
-2. 本番の画面で、表を作る・幹事用リンクで開く・参加用リンクで開いて引き受ける、を一通り行う。
-3. 報告を引く（`csp_reports`。同じ日・同じ違反は1行で `hits` が回数、新しい行は1日50行まで）:
-
-   ```bash
-   pnpm exec cf d1 query "$(sed -n 's/^PRODUCTION_D1_ID=//p' .env)" --sql "select day, directive, blocked, page, source, hits from csp_reports order by day desc, hits desc limit 50"
-   ```
-
-   - `source` が空の行は、拡張機能の差し込みなど自オリジンの外から出た違反で、アプリで直すものが無い
-   - `source` が付く行（自オリジンのページ・ビルド成果物から出た違反）は、方針か画面のどちらかを直す
-
-4. 1〜2週間、`source` の付く行が出ないことを見てから、`ENFORCED` を true にして止める側へ移す（`frame-ancestors` もそのとき載る）。戻すときは false に戻すだけ。
+4. 1〜2週間観測し、通常の操作に関係する報告を調査する。操作に影響する違反が解消したことを確かめてから `ENFORCED` を true にする。強制時には `frame-ancestors` も付く。戻すときは false にする。
 
 ### 本番の秘密
 
