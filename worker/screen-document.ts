@@ -24,9 +24,11 @@ export async function documentFor(
   // 値を差し込むのは一巡だけ。入力に置換用の印があっても再解釈しない。
   const data = JSON.stringify({ screen, environment: env.APP_ENV }).replaceAll("<", "\\u003c");
   const beacon = env.WEB_ANALYTICS_TOKEN;
+  const escapedOrigin = attribute(origin);
   const slots: Record<string, string> = {
     "@@TITLE@@": attribute(screenMetadata(screen.kind).title),
-    "@@ORIGIN@@": attribute(origin),
+    "@@ORIGIN@@": escapedOrigin,
+    "<!--@@CANONICAL@@-->": screen.kind === "create" ? `<link rel="canonical" href="${escapedOrigin}/">` : "",
     "@@NONCE@@": nonce,
     "@@SCREEN@@": data,
     "<!--@@BEACON@@-->":
@@ -34,7 +36,10 @@ export async function documentFor(
         ? `<script defer nonce="${nonce}" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon="${attribute(JSON.stringify({ token: beacon, spa: false }))}"></script>`
         : "",
   };
-  const html = template.replace(/@@(?:TITLE|NONCE|SCREEN|ORIGIN)@@|<!--@@BEACON@@-->/g, (slot) => slots[slot] ?? slot);
+  const html = template.replace(
+    /@@(?:TITLE|NONCE|SCREEN|ORIGIN)@@|<!--@@(?:BEACON|CANONICAL)@@-->/g,
+    (slot) => slots[slot] ?? slot,
+  );
   if (!participant) return new Response(html, { headers });
   const response = new NextResponse(html, { headers });
   prepareParticipantCookie(participant, response);

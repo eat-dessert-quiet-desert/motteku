@@ -8,10 +8,12 @@ import { chromium, type BrowserContext, type Page } from "playwright";
 import { preview } from "vite";
 import { LOCAL_D1_ID } from "../cloudflare.config.ts";
 import { startTestDb } from "../lib/testing/d1.ts";
+import { checkSiteLinks } from "./check-site-links.ts";
 import { cliArgs } from "./lib/args.ts";
 import { LOCALE_CONTEXT, LOCALE_LAUNCH } from "./lib/browser-locale.ts";
 
 async function checkTitle(page: Page, title: string) {
+  await checkSiteLinks(page, title === "持ち寄り表を作る");
   const response = await page.request.get(page.url());
   assert.match(response.headers()["cache-control"] ?? "", /no-store/);
   const html = await response.text();
@@ -148,9 +150,12 @@ async function run(state: string, vitals: boolean, cpu: boolean) {
       const noScript = await browser.newContext({ ...LOCALE_CONTEXT, javaScriptEnabled: false });
       try {
         const page = await noScript.newPage();
+        await page.goto(new URL("/?html=1", url).href);
+        await checkSiteLinks(page, true);
         await page.goto(links.organizer);
         await page.getByRole("heading", { name: "検証用の表 <見本>" }).waitFor();
         assert.equal(new URL(page.url()).searchParams.get("html"), "1");
+        await checkSiteLinks(page, false);
       } finally {
         await noScript.close();
       }

@@ -58,7 +58,16 @@
 
 ## 手で流す確認
 
-いまは無い。実サーバーが要る確認（e2e・画面の巡回・性能の計測）を足したら、流す時機（リリースの前・画面や送信を触った回）をここに書く。
+### トップの Lighthouse 計測
+
+`pnpm build` → `pnpm start` の順でローカルビルドを開く。Chrome を入れた環境で、別のターミナルから表示されたトップの URL を渡す。
+
+```sh
+mkdir -p scratch
+pnpm dlx lighthouse@13.8.0 http://localhost:4173/ --chrome-flags="--headless" --only-categories=performance,accessibility,best-practices,seo --output=html --output-path=scratch/lighthouse.html
+```
+
+ポートは起動時の表示に合わせる。モバイルのレポートは `scratch/lighthouse.html` で開ける。表の検索除外、アイコンの配信、JavaScript 無効時のトップの正規 URL は、ビルド後の通しテストが毎回確かめる。
 
 ## 決めたこと
 

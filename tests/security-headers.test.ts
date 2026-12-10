@@ -85,6 +85,10 @@ describe("セキュリティヘッダ", () => {
     expect(headersFor(path)).toMatchObject(NOINDEX);
   });
 
+  it.each(["/favicon.ico", "/apple-icon.png"])("%s は検索結果のアイコンとして取得できる", (path) => {
+    expect(headersFor(path)).not.toHaveProperty("x-robots-tag");
+  });
+
   it("トップは noindex を付けない（検索に載せるのはトップだけ。app/robots.ts・app/sitemap.ts）", () => {
     expect(headersFor("/")).not.toHaveProperty("x-robots-tag");
   });

@@ -20,7 +20,7 @@ export function buttonClass(variant: ButtonVariant): string {
   return `inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-base font-bold transition-colors control-focus disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[variant]}`;
 }
 
-/** アイコンだけのボタン（40px 角）。色は呼び出し側が足す。何のボタンかは `aria-label` で渡す。 */
+/** アイコンだけのボタン（48px 角）。色は呼び出し側が足す。何のボタンかは `aria-label` で渡す。 */
 export function iconButtonClass(): string {
-  return "grid size-10 shrink-0 place-items-center rounded-lg control-focus";
+  return "grid size-12 shrink-0 place-items-center rounded-lg control-focus";
 }

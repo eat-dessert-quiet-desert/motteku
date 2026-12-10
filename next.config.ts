@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   // href は lib/href.ts の関数だけで作る（docs/architecture.md「vinext が対応していないもの」）。
   typedRoutes: true,
   experimental: { globalNotFound: true },
+  // JS 無効時の vinext 画面でも、アイコン・正規 URL を初回 HTML の head に入れる。
+  htmlLimitedBots: /.*/,
   // ヘッダの名前ごとに、当たる規則を1本にする（同じ名前が2本付くと、CSP は後の規則が丸ごと置き換え、
   // X-Frame-Options は矛盾してブロックされる）。どのパスに何が付くかは tests/security-headers.test.ts が固定する。
   // vinext はページ自身の Cache-Control もここの値で上書きする（ページの応答で効かない Next.js と違う）。
@@ -32,7 +34,8 @@ const nextConfig: NextConfig = {
       },
       {
         // 表のページ（幹事用・参加用）と API を検索に載せない。載せるのはトップだけ（app/robots.ts・app/sitemap.ts）。
-        source: "/:path+",
+        // 検索結果のサイトアイコンとしても取得される画像は公開する。
+        source: "/((?!(?:favicon\\.ico|apple-icon\\.png)$).+)",
         headers: [NOINDEX],
       },
     ]),
