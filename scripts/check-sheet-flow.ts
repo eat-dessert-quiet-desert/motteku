@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { preview } from "vite";
+import { NAME_TAKEN } from "../lib/copy/errors.ts";
 import { LOCAL_D1_ID } from "../cloudflare.config.ts";
 import { startTestDb } from "../lib/testing/d1.ts";
 import { checkSiteLinks } from "./check-site-links.ts";
@@ -83,13 +84,24 @@ async function checkFlow(origin: string, organizer: BrowserContext, participant:
   assert.equal(otherOrigin.status(), 403);
   await p.getByLabel("表示名（必須）").fill("参加の見本");
   await p.getByRole("button", { name: /引き受ける数を増やす/ }).click();
-  await p.getByRole("button", { name: "引き受ける", exact: true }).click();
+  const [firstAnswer] = await Promise.all([
+    p.waitForRequest((request) => request.method() === "POST" && request.url() === link),
+    p.getByRole("button", { name: "引き受ける", exact: true }).click(),
+  ]);
   await p.getByRole("button", { name: "直す", exact: true }).waitFor();
   await p.reload();
   assert.equal(await p.getByRole("spinbutton").inputValue(), "1");
+  const data = firstAnswer.postData();
+  assert.ok(data);
+  const retry = { data, headers: { origin, "x-sheet-form": "1", "content-type": "application/x-www-form-urlencoded" } };
+  // 初回の応答が届かなくても、同じ Cookie の再送だけが前の回答を回復できる。
+  assert.deepEqual(await (await p.request.post(link, retry)).json(), { location: new URL(link).pathname });
   const visitor = await organizer.newPage();
   await visitor.goto(link);
   await visitor.getByRole("heading", { name: "すべて引き受け済み" }).waitFor();
+  assert.deepEqual(await (await visitor.request.post(link, retry)).json(), {
+    state: { ok: false, message: NAME_TAKEN },
+  });
   assert.equal(await visitor.getByRole("form").count(), 0);
   await p.getByRole("button", { name: /引き受ける数を減らす/ }).click();
   await Promise.all([

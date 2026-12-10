@@ -1,44 +1,38 @@
 /**
  * 表示名は表ごとに確保し、参加者の鍵はハッシュだけを DB に持つ。
  */
-import { and, eq, notExists } from "drizzle-orm";
 import { hashLinkToken, newLinkToken } from "../access/link-token.ts";
 import { isUniqueViolation } from "../db/errors.ts";
 import type { Db } from "../db/client.ts";
 import { claimStatements, type ClaimChange } from "../db/claims.ts";
-import { claims, participants } from "../db/schema.ts";
-
-function participantInsert(db: Db, input: { id: string; sheetId: string; displayName: string; keyHash: string }) {
-  return db.insert(participants).values(input);
-}
+import { participants } from "../db/schema.ts";
 
 /** 名前が重なる場合も別のブラウザの参加者 ID には書かない。新しく発行した ID だけが batch の対象。 */
 export async function joinWithClaims(
   db: Db,
   input: {
-    sheetId: string;
+    participantToken: string;
     displayName: string;
     keyHash: string;
     changes: readonly ClaimChange[];
   },
 ): Promise<boolean[] | null> {
   const id = crypto.randomUUID();
-  const insert = participantInsert(db, {
-    id,
-    sheetId: input.sheetId,
-    displayName: input.displayName,
-    keyHash: input.keyHash,
-  });
-  const cleanup = db
-    .delete(participants)
-    .where(
-      and(
-        eq(participants.id, id),
-        notExists(db.select({ id: claims.id }).from(claims).where(eq(claims.participantId, id))),
-      ),
-    );
+  const now = Date.now();
+  const insert = db.$client
+    .prepare(
+      `
+      INSERT INTO participants (id, sheet_id, display_name, key_hash, created_at, updated_at)
+      SELECT ?1, id, ?2, ?3, ?4, ?4 FROM sheets WHERE participant_token = ?5
+    `,
+    )
+    .bind(id, input.displayName, input.keyHash, now, input.participantToken);
+  const cleanup = db.$client
+    .prepare("DELETE FROM participants WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM claims WHERE participant_id = ?1)")
+    .bind(id);
   try {
-    const results = await db.batch([insert, ...claimStatements(db, id, input.changes), cleanup]);
+    const results = await db.$client.batch([insert, ...claimStatements(db, id, input.changes), cleanup]);
+    if (!results[0]?.meta.changes) return null;
     return results.slice(1, -1).map((r) => r.meta.changes > 0);
   } catch (error) {
     if (isUniqueViolation(error)) return null;
@@ -53,12 +47,14 @@ export async function insertParticipant(
 ): Promise<{ id: string; key: string } | null> {
   const id = crypto.randomUUID();
   const key = newLinkToken();
-  const result = await participantInsert(db, {
-    id,
-    sheetId: input.sheetId,
-    displayName: input.displayName,
-    keyHash: await hashLinkToken(key),
-  })
+  const result = await db
+    .insert(participants)
+    .values({
+      id,
+      sheetId: input.sheetId,
+      displayName: input.displayName,
+      keyHash: await hashLinkToken(key),
+    })
     .onConflictDoNothing({ target: [participants.sheetId, participants.displayName] })
     .run();
   return result.meta.changes > 0 ? { id, key } : null;
