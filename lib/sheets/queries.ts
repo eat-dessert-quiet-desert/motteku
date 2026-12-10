@@ -1,8 +1,9 @@
 /**
  * 幹事のページと参加者のページの読み取り。品目ごとの残りは、引き受けの合計を DB で足して出す（画面で足すと行の数だけ読む）。
- * 幹事の表ではリンクの照合と品目の集計を1回の問い合わせで行う。
+ * 幹事・参加者とも、画面を開くときはリンクの照合と品目の集計を1回の問い合わせで行う。
  */
 import { asc, eq, sql } from "drizzle-orm";
+import { participantCredentials } from "../access/participant-lookup.ts";
 import type { Db } from "../db/client.ts";
 import { claims, items, sheets } from "../db/schema.ts";
 
@@ -29,7 +30,8 @@ export interface OrganizerView {
   readonly items: readonly ItemRow[];
 }
 
-export interface ParticipantView {
+export interface ParticipantPage {
+  readonly displayName: string | null;
   readonly title: string;
   readonly items: readonly OwnItemRow[];
 }
@@ -66,14 +68,49 @@ export async function organizerViewByHash(db: Db, hash: string): Promise<Organiz
   };
 }
 
-/** 品目を並び順で、引き受けの合計つきで引く。`participantId` の分を `mine` に分けて足す（null なら 0）。 */
-export async function itemRows(db: Db, sheetId: string, participantId: string | null): Promise<OwnItemRow[]> {
-  const own = sql`case when ${claims.participantId} = ${participantId ?? ""} then ${claims.quantity} else 0 end`;
+/** 表・本人・数量を同じスナップショットで読む。品目が0件でも表自体は返す。 */
+export async function participantViewByToken(
+  d1: D1Database,
+  token: string,
+  key: string | null,
+): Promise<ParticipantPage | null> {
+  const credentials = await participantCredentials(token, key);
+  if (!credentials) return null;
+  type Row = Pick<ParticipantPage, "title" | "displayName"> & (OwnItemRow | { id: null });
+  const { results } = await d1
+    .prepare(
+      `
+      SELECT s.title, p.display_name AS displayName, i.id, i.name, i.required, i.revision,
+             COALESCE(SUM(c.quantity), 0) AS claimed,
+             SUM(CASE WHEN c.participant_id = p.id THEN c.quantity ELSE 0 END) AS mine
+      FROM sheets AS s
+      LEFT JOIN participants AS p ON p.sheet_id = s.id AND p.key_hash = ?2
+      LEFT JOIN items AS i ON i.sheet_id = s.id
+      LEFT JOIN claims AS c ON c.item_id = i.id
+      WHERE s.participant_token = ?1
+      GROUP BY s.id, i.id
+      ORDER BY i.position
+    `,
+    )
+    .bind(credentials.token, credentials.keyHash)
+    .all<Row>();
+  const sheet = results[0];
+  if (!sheet) return null;
+  const rows: OwnItemRow[] = [];
+  for (const row of results) {
+    if (row.id === null) continue;
+    const { id, name, required, revision, claimed, mine } = row;
+    rows.push({ id, name, required, revision, claimed, mine });
+  }
+  return { title: sheet.title, displayName: sheet.displayName, items: rows };
+}
+
+/** 幹事の編集で使う品目と引き受けの合計。 */
+export async function itemRows(db: Db, sheetId: string): Promise<ItemRow[]> {
   return db
     .select({
       ...itemColumns,
       claimed: claimedTotal,
-      mine: sql<number>`coalesce(sum(${own}), 0)`.mapWith(Number),
     })
     .from(items)
     .leftJoin(claims, eq(claims.itemId, items.id))

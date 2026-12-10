@@ -10,6 +10,11 @@ export function prepareParticipantCookie(request: NextRequest, response: NextRes
   const token = /^\/s\/([^/]+)\/?$/.exec(new URL(request.url).pathname)?.[1];
   if (!token || !LINK_TOKEN_PATTERN.test(token)) return;
   if (LINK_TOKEN_PATTERN.test(request.cookies.get(PARTICIPANT_COOKIE)?.value ?? "")) return;
+  setParticipantCookie(response, token);
+}
+
+/** 検証済みの参加用リンクにだけ、新しい鍵を設定する。 */
+export function setParticipantCookie(response: NextResponse, token: string): void {
   response.cookies.set(PARTICIPANT_COOKIE, newLinkToken(), {
     httpOnly: true,
     secure: process.env.NODE_ENV !== "development",
