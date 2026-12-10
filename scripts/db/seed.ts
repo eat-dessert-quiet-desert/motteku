@@ -108,7 +108,7 @@ async function main(): Promise<void> {
     resourcePersistencePath: `${REPO_ROOT}${LOCAL_STATE}`,
   });
   try {
-    const d1 = (await mf.getD1Database("DB")) as unknown as D1Database;
+    const d1 = await mf.getD1Database("DB");
     const applied = await d1
       .prepare("select name from d1_migrations")
       .all<{ name: string }>()

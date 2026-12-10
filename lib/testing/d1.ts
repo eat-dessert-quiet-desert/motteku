@@ -38,7 +38,7 @@ export async function startTestDb(persist?: { id: string; path: string }): Promi
     resourcePersistencePath: persist?.path,
   });
   try {
-    const d1 = (await mf.getD1Database("DB")) as unknown as D1Database;
+    const d1 = await mf.getD1Database("DB");
     await d1.batch(migrationStatements().map((s) => d1.prepare(s)));
     return { db: connect(d1), d1, dispose: () => mf.dispose() };
   } catch (error) {
