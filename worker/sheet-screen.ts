@@ -9,7 +9,7 @@ import { requestErrorLine } from "../lib/access/request-error.ts";
 import { NOINDEX, SECURITY_HEADERS } from "../lib/csp/static-headers.ts";
 import { CLAIM_FIELDS } from "../lib/sheets/input.ts";
 import { organizerView } from "../lib/sheets/organizer-page.ts";
-import { participantViewByToken } from "../lib/sheets/queries.ts";
+import { participantView } from "../lib/sheets/participant-page.ts";
 import type { ScreenReply, SheetScreen } from "../lib/sheets/screen.ts";
 import { submitEdits } from "../lib/sheets/submit-edits.ts";
 import { submitClaims, submitCreate } from "../lib/sheets/submissions.ts";
@@ -32,7 +32,7 @@ async function screenFor(page: Page, key: string | null, env: Env): Promise<Shee
     const view = await organizerView(page.token);
     return view && { kind: page.kind, token: page.token, view };
   }
-  const view = await participantViewByToken(env.DB, page.token, key);
+  const view = await participantView(page.token, key);
   return view && { kind: page.kind, token: page.token, view };
 }
 

@@ -23,7 +23,7 @@ motteku は、持ち寄りのある集まりで「何をいくつ持っていく
 ## 置き場と寄せ先
 
 - 層とディレクトリの割り方はテストが落とす。理由と未作成の寄せ先は `docs/architecture.md`。
-- 同じ判断は1箇所で決める: 入口と幹事・参加者の判定は `lib/access/`、DB と区分値は `lib/db/`、暦日は `lib/time.ts`、画面をまたぐ文言は `lib/copy/`、環境は `cloudflare.config.ts`。
+- 同じ判断は1箇所で決める: リンク値の検査は `lib/access/`、DB と区分値は `lib/db/`、暦日は `lib/time.ts`、画面をまたぐ文言は `lib/copy/`、環境は `cloudflare.config.ts`。
 - Next.js の API は学習データでなく `node_modules/vinext/README.md` の対応表で確かめる。
 - 汎用の処理は、自作する前に台帳（`docs/selection.md`）→ 標準機能 → ライブラリの順に当たる。自作するなら理由を設計メモと PR 本文に残す（自作が妥当なこともある）。
 

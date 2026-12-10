@@ -15,6 +15,7 @@ export async function organizerSheetByHash(db: Db, hash: string) {
   return row ?? null;
 }
 
+/** 参加者は同じ表に属し、鍵のハッシュが一致する1人。参加画面の lib/sheets/queries.ts `participantViewByToken` と同じ決め方。 */
 export async function participantSheetByToken(db: Db, token: string, keyHash: string | null) {
   const [row] = await db
     .select({
